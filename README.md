@@ -1,4 +1,4 @@
-# llm-cost-optimizer
+TokenTrim — LLM Cost Optimizer web app (Credex Round 1 take-home build for Meterline)
 
 LLM Cost Optimizer web app — Credex Round 1 take-home build for Meterline
 
@@ -33,9 +33,17 @@ Other scripts: `npm run typecheck`, `npm run lint`, `npm run build`.
 
 ## Status
 
-Day 2 of the six-day build: React + TypeScript scaffold, deterministic cost
-engine with sourced pricing for 17 models across six providers, workload
-form with reload persistence, 28 automated tests, and CI. The results page,
-plain-English intake, shareable reports and deployment land in the
+Day 3 of the six-day build: the results page is in — a hero with the
+headline current/optimised/saving numbers, a lever contribution chart
+(pure CSS bars with every value also written as text), a per-line
+breakdown with a one-sentence deterministic recommendation reason, a
+top-3 qualifying-model comparison table with the recommended model
+highlighted, and the brief's two savings states (a "Book a Meterline
+call" CTA above $1,000/month saved; an honest already-efficient message
+with a price-drop email field under $50/month — UI only until the Day 5
+backend). Underneath: the Day 2 React + TypeScript scaffold, deterministic
+cost engine with sourced pricing for 17 models across six providers,
+workload form with reload persistence, 40 automated tests, and CI.
+Plain-English intake, shareable reports and deployment land in the
 following days. Screenshots, a demo video and the deployed URL will be
 added here before submission.

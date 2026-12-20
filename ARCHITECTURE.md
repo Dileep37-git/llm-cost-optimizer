@@ -1,6 +1,6 @@
 # Architecture
 
-Day 2 starter version — expanded as the build progresses. The app is an
+Updated on Day 3 (results page) — expanded as the build progresses. The app is an
 "LLM Cost Optimizer" for Meterline: a visitor describes their LLM workload,
 gets an instant breakdown of current spend and modelled savings, can save
 the report by email, and can share a public result URL. No login; email is
@@ -53,6 +53,31 @@ flowchart TD
    line, and a chart of each lever's contribution. Savings above
    $1,000/month surface a Meterline call offer; savings under $50/month are
    reported honestly with a price-drop signup instead.
+
+## Results page (Day 3)
+
+The results page is a pure rendering of engine output — no number is
+computed in a component. `App.tsx` holds the workload lines, runs
+`analyseWorkload` in a `useMemo`, and passes the resulting `WorkloadResult`
+down: the hero and summary cards read the four totals directly, the lever
+chart aggregates each line's `savings` through `aggregateLeverShares`
+(`src/engine/leverShares.ts`, share = lever saving ÷ total saving, drawn
+as CSS bars with the dollar value and percentage always shown as text),
+and each line card renders its `LineResult` — the per-lever table from
+`savings`, the top-3 table from `top3` with the `downgradeModel` row
+highlighted, and a one-sentence reason built by
+`buildRecommendationReason` (`src/engine/recommendationText.ts`) from the
+line's current/downgrade models, quality tier, task type and saving
+percentage. Both helpers are framework-free and unit-tested (TESTS.md
+29–40), so the sentences and percentages are as deterministic as the
+money maths. The two savings states branch on `totalMonthlySaving` only:
+above $1,000/month shows the "Book a Meterline call" CTA (a `#`
+placeholder until Day 5 lead capture), below $50/month shows the honest
+already-efficient message with a "Tell me when prices drop" email field
+that is UI-only on Day 3 — it stores and sends nothing until the Day 5
+backend exists, and says so on screen. Because everything derives
+synchronously from form state, results update on every keystroke with no
+loading state and no layout shift.
 4. From Day 5, results can be saved: the report (with email/company
    stripped from the public version) is stored in a real backend, exposed
    at a unique shareable URL with a dynamically generated Open Graph image

@@ -57,11 +57,36 @@ $55.98/month, annual saving about $37,728.
 | 27 | non-JSON LLM output falls back to the manual form | Unparseable LLM text returns ok=false with the manual-form fallback. |
 | 28 | valid JSON text from the LLM parses and passes | `parseAndValidateIntake` parses JSON text and validates the lines. |
 
+## Recommendation reasons — `src/engine/recommendationText.test.ts` (Day 3)
+
+| # | Test | What it covers |
+|---|---|---|
+| 29 | worked example names both models, the tier, the task and the 93% saving | The one-sentence reason for the worked example: GPT-6.2 Sol → Mistral Small 4, Strong-tier, RAG / Q&A, 93% lower token cost. |
+| 30 | returns exactly one sentence | The reason ends with one full stop, has no line breaks and no mid-text sentence breaks (model names contain dots, so breaks are counted as ". "). |
+| 31 | must-stay-frontier reasons cite the Frontier tier | With "must stay frontier" the reason names GPT-OSS 120B (Groq) and the Frontier tier. |
+| 32 | a line already on the cheapest qualifying model says so honestly | A Ministral 3B cheapest-that-works line: "Staying on Ministral 3B is already the cheapest qualifying choice…". |
+| 33 | zero-volume lines ask for volume | 0 requests produces an "add request volume" sentence instead of an invented recommendation. |
+| 34 | unpriceable lines explain the problem | An unknown model id produces a "could not be priced" sentence instead of crashing. |
+
+## Lever contribution shares — `src/engine/leverShares.test.ts` (Day 3)
+
+| # | Test | What it covers |
+|---|---|---|
+| 35 | worked example: downgrade is about 94.9% of the saving | $2,984 of the $3,144.02 total saving is the downgrade lever. |
+| 36 | shares sum to 100% within rounding | The five lever shares add up to exactly 100 (to 6 decimal places). |
+| 37 | lists all five levers in engine order with the engine savings | Order downgrade → caching → batch → routing → committed capacity; each share's saving matches the engine result. |
+| 38 | zero savings produce 0% shares, never NaN | All-zero savings give 0% everywhere (no division by zero). |
+| 39 | a non-positive total is safe | A negative total saving gives 0% shares, all finite. |
+| 40 | aggregates savings across lines before sharing them out | Two lines: aggregate downgrade saving is the sum of both lines; shares still sum to 100%. |
+
 ## Coverage notes
 
 - The brief's minimums are covered: 19 cost-engine tests (5+ required),
   including the no-double-counting identity (test 5), and 9 LLM-output
   validation tests (2+ required).
-- UI behaviour (form persistence across reload, inline validation messages)
-  is verified manually in the browser during development; component tests
-  are planned once the Day 3 results page lands.
+- Day 3 added 12 tests for the results page's pure helpers (recommendation
+  sentences and lever shares), taking the suite to 40 tests. The helpers
+  live in `src/engine/` precisely so this maths is tested without a browser.
+- Remaining UI behaviour (form persistence across reload, inline validation
+  messages, chart/table rendering, the two savings states) is verified
+  manually in the browser during development.
