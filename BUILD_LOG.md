@@ -23,3 +23,15 @@
 **Stuck on:** Finding people to message for the customer conversations — I did not know where to start until I found a list of indie makers building AI tools. A git push error in Codespaces on my phone also blocked my scaffold push in the morning.
 
 **Tomorrow:** Results page — headline savings, per-line breakdown, top-3 model comparison and a chart of each lever's contribution; one gentle outreach bump to non-replies.
+
+## Day 3 — 2026-12-20
+
+**Hours worked:** 2
+
+**Shipped today:** Pushed the TokenTrim results page in four batches, all with green CI: headline current/optimised/annual savings, per-line breakdown with one-sentence reasons, top-3 model comparison, a lever-contribution chart (downgrade 94.9%, caching 2.1%, routing 1.9%, batch 0.7%, Meterline 0.4% on the worked example), and honest high-savings / already-efficient states. Reviewed the page at phone width. On outreach: sent the 5 customer-conversation questions to Bhanu Teja P (SiteGPT), who replied with his answers, and sent one gentle bump to the other 8 contacts. Reviewed and approved the GTM, unit economics, metrics and landing copy drafts for Wednesday.
+
+**Learned:** Phone-width checking catches layout problems that a desktop view hides. I reviewed the results page on my phone — the headline savings, lever chart and top-3 table all have to stay readable on a small screen, because most visitors will open a shared result link on their phone.
+
+**Stuck on:** Getting Bhanu's answers out of X. His replies are in my X chat on my phone, but the encrypted chat history would not sync to the browser even after passcode recovery and approving chat download, so capturing his exact words for CUSTOMER_CONVERSATIONS.md is still pending.
+
+**Tomorrow:** Plain-English intake — free-text workload description converted to structured fields with validation and a review step, falling back to the manual form; check outreach replies and use the backup contacts if fewer than 2 more conversations are booked by noon.
