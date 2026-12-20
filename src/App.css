@@ -21,7 +21,15 @@
   color: var(--muted);
 }
 
-/* Buttons */
+.app-footer {
+  margin-top: 2.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+/* Buttons and links styled as buttons */
 
 .button {
   appearance: none;
@@ -32,6 +40,8 @@
   padding: 0.55rem 1rem;
   cursor: pointer;
   font-weight: 600;
+  text-decoration: none;
+  display: inline-block;
 }
 
 .button:hover:not(:disabled) {
@@ -39,8 +49,10 @@
 }
 
 .button:focus-visible,
+a:focus-visible,
 input:focus-visible,
-select:focus-visible {
+select:focus-visible,
+.table-wrap:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -159,10 +171,34 @@ select:focus-visible {
   font-weight: 600;
 }
 
-/* Results */
+/* Results: hero + summary cards */
 
 .results {
   margin-top: 2rem;
+}
+
+.hero-summary {
+  background: var(--accent-bg);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 1.1rem 1.2rem;
+  margin-bottom: 1rem;
+}
+
+.hero-line {
+  font-size: clamp(1.15rem, 3.5vw, 1.5rem);
+  line-height: 1.35;
+  color: var(--text-strong);
+}
+
+.hero-saving {
+  color: var(--accent-strong);
+  white-space: nowrap;
+}
+
+.hero-sub {
+  margin-top: 0.4rem;
+  color: var(--text);
 }
 
 .summary-grid {
@@ -183,6 +219,14 @@ select:focus-visible {
   gap: 0.2rem;
 }
 
+.summary-card-saving {
+  border-color: var(--accent);
+}
+
+.summary-card-saving .summary-value {
+  color: var(--accent-strong);
+}
+
 .summary-label {
   font-size: 0.8rem;
   font-weight: 700;
@@ -195,13 +239,16 @@ select:focus-visible {
   font-size: 1.25rem;
   font-weight: 800;
   color: var(--text-strong);
+  font-variant-numeric: tabular-nums;
 }
+
+/* Savings states: Meterline CTA and already-efficient */
 
 .callout {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
-  padding: 0.9rem 1rem;
+  padding: 1rem 1.1rem 1.2rem;
   margin-bottom: 1rem;
 }
 
@@ -209,6 +256,129 @@ select:focus-visible {
   border-color: var(--accent);
   background: var(--accent-bg);
 }
+
+.cta-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.cta-button {
+  margin-top: 0.25rem;
+  padding: 0.7rem 1.4rem;
+  font-size: 1rem;
+}
+
+.cta-note {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.price-drop-form {
+  margin-top: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.price-drop-form label {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.price-drop-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.price-drop-row input {
+  flex: 1 1 220px;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-strong);
+}
+
+.form-success {
+  margin-top: 0.9rem;
+  font-weight: 600;
+  color: var(--accent-strong);
+}
+
+/* Lever contribution chart */
+
+.lever-chart-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1rem 1.1rem 1.2rem;
+  margin-bottom: 1rem;
+}
+
+.section-intro {
+  color: var(--muted);
+  margin-bottom: 1rem;
+  max-width: 44rem;
+}
+
+.chart-empty {
+  color: var(--muted);
+}
+
+.lever-chart {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.lever-chart-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.3rem;
+}
+
+.lever-chart-name {
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.lever-chart-value {
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.lever-bar-track {
+  height: 0.9rem;
+  background: var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.lever-bar {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lever-bar {
+    transition: none;
+  }
+}
+
+/* Per-line results */
 
 .result-line {
   background: var(--surface);
@@ -219,29 +389,59 @@ select:focus-visible {
   margin-bottom: 1rem;
 }
 
+.recommendation-reason {
+  border-left: 3px solid var(--accent);
+  background: var(--accent-bg);
+  border-radius: 0 8px 8px 0;
+  padding: 0.6rem 0.8rem;
+  margin-bottom: 0.8rem;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
 .result-headline {
   margin-bottom: 0.8rem;
 }
 
-.lever-table {
+/* Tables (per-line levers + top-3 comparison) */
+
+.table-wrap {
+  overflow-x: auto;
+  margin-bottom: 0.5rem;
+}
+
+.data-table {
   width: 100%;
+  min-width: 34rem;
   border-collapse: collapse;
   font-size: 0.92rem;
 }
 
-.lever-table th,
-.lever-table td {
+.data-table caption {
+  text-align: left;
+  color: var(--muted);
+  font-size: 0.85rem;
+  padding-bottom: 0.4rem;
+}
+
+.data-table th,
+.data-table td {
   text-align: left;
   padding: 0.45rem 0.5rem;
   border-bottom: 1px solid var(--border);
   vertical-align: top;
 }
 
-.lever-table th {
+.data-table thead th {
   color: var(--muted);
   font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
+}
+
+.data-table tbody th[scope='row'] {
+  font-weight: 600;
+  color: var(--text-strong);
 }
 
 .money-cell {
@@ -249,12 +449,26 @@ select:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-.top3-list {
-  margin: 0;
-  padding-left: 1.15rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
+.recommended-row {
+  background: var(--accent-bg);
+}
+
+.provider-name {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.recommended-badge {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  vertical-align: middle;
+  white-space: nowrap;
 }
 
 /* Assumptions */
@@ -275,7 +489,7 @@ select:focus-visible {
   gap: 0.5rem;
 }
 
-/* Small screens */
+/* Small screens: single column, summary cards 2x2, tables scroll sideways */
 
 @media (max-width: 640px) {
   .app {
@@ -290,12 +504,33 @@ select:focus-visible {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .lever-table {
-    font-size: 0.85rem;
+  .hero-summary,
+  .lever-chart-section,
+  .result-line,
+  .callout {
+    padding: 0.9rem 0.85rem 1rem;
   }
 
-  .lever-table th:nth-child(2),
-  .lever-table td:nth-child(2) {
-    display: none;
+  .lever-chart-label {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.1rem;
+  }
+
+  .cta-button {
+    width: 100%;
+    text-align: center;
+  }
+
+  .price-drop-row {
+    flex-direction: column;
+  }
+
+  .price-drop-row .button {
+    width: 100%;
+  }
+
+  .data-table {
+    font-size: 0.85rem;
   }
 }
