@@ -1,7 +1,12 @@
 import { useEffect } from 'react';
 import { EXAMPLE_WORKLOAD_LINE } from '../engine/costEngine';
 import { getModelById, modelsByProvider } from '../engine/pricing';
-import type { QualityRequirement, TaskType, WorkloadLine } from '../engine/types';
+import type { IntakeFieldName, QualityRequirement, TaskType, WorkloadLine } from '../engine/types';
+
+/** Badge shown next to fields the intake guessed (text, not colour alone). */
+function InferredBadge() {
+  return <span className="inferred-badge">AI-guessed — please check</span>;
+}
 
 export const WORKLOAD_STORAGE_KEY = 'llm-cost-optimizer-workload-v1';
 
@@ -59,9 +64,22 @@ function fieldError(line: WorkloadLine, field: NumericField): string | null {
 interface WorkloadFormProps {
   lines: WorkloadLine[];
   onChange: (lines: WorkloadLine[]) => void;
+  /**
+   * Fields the plain-English intake guessed, per line id (Day 4). Those
+   * fields get an "AI-guessed — please check" badge until the visitor
+   * edits them. Empty/absent for purely manual entry.
+   */
+  inferredByLineId?: Record<string, IntakeFieldName[]>;
+  /** Called when the visitor edits a field, so its AI-guessed mark clears. */
+  onFieldEdited?: (lineId: string, field: IntakeFieldName) => void;
 }
 
-export default function WorkloadForm({ lines, onChange }: WorkloadFormProps) {
+export default function WorkloadForm({
+  lines,
+  onChange,
+  inferredByLineId = {},
+  onFieldEdited,
+}: WorkloadFormProps) {
   // Persist on every change so a page reload keeps the visitor's workload.
   useEffect(() => {
     try {
@@ -77,7 +95,11 @@ export default function WorkloadForm({ lines, onChange }: WorkloadFormProps) {
 
   const updateNumber = (id: string, field: NumericField, raw: string) => {
     updateLine(id, { [field]: raw === '' ? Number.NaN : Number(raw) });
+    onFieldEdited?.(id, field);
   };
+
+  const isInferred = (lineId: string, field: IntakeFieldName): boolean =>
+    (inferredByLineId[lineId] ?? []).includes(field);
 
   const addLine = () => onChange([...lines, createDefaultLine()]);
 
@@ -100,7 +122,10 @@ export default function WorkloadForm({ lines, onChange }: WorkloadFormProps) {
     const inputId = `${line.id}-${field}`;
     return (
       <div className="field">
-        <label htmlFor={inputId}>{label}</label>
+        <label htmlFor={inputId}>
+          {label}
+          {isInferred(line.id, field) && <InferredBadge />}
+        </label>
         <input
           id={inputId}
           type="number"
@@ -147,6 +172,13 @@ export default function WorkloadForm({ lines, onChange }: WorkloadFormProps) {
             <div className="line-header">
               <span className="line-summary">
                 {model ? `${model.displayName} · ${model.provider}` : 'Pick a model'}
+                {(inferredByLineId[line.id] ?? []).length > 0 && (
+                  <span className="line-inferred-note">
+                    {' '}
+                    · filled in by the AI helper — fields marked “AI-guessed” were estimated, please
+                    check them
+                  </span>
+                )}
               </span>
               <button
                 type="button"
@@ -160,7 +192,12 @@ export default function WorkloadForm({ lines, onChange }: WorkloadFormProps) {
 
             <div className="field-grid">
               <div className="field field-wide">
-                <label htmlFor={`${line.id}-model`}>Provider / model you use today</label>
+                <label htmlFor={`${line.id}-model`}>
+                  Provider / model you use today
+                  {(isInferred(line.id, 'modelId') || isInferred(line.id, 'provider')) && (
+                    <InferredBadge />
+                  )}
+                </label>
                 <select
                   id={`${line.id}-model`}
                   value={line.modelId}
@@ -168,6 +205,8 @@ export default function WorkloadForm({ lines, onChange }: WorkloadFormProps) {
                     const next = getModelById(event.target.value);
                     if (next) {
                       updateLine(line.id, { modelId: next.modelId, provider: next.provider });
+                      onFieldEdited?.(line.id, 'modelId');
+                      onFieldEdited?.(line.id, 'provider');
                     }
                   }}
                 >
@@ -184,13 +223,17 @@ export default function WorkloadForm({ lines, onChange }: WorkloadFormProps) {
               </div>
 
               <div className="field">
-                <label htmlFor={`${line.id}-task`}>Task type</label>
+                <label htmlFor={`${line.id}-task`}>
+                  Task type
+                  {isInferred(line.id, 'taskType') && <InferredBadge />}
+                </label>
                 <select
                   id={`${line.id}-task`}
                   value={line.taskType}
-                  onChange={(event) =>
-                    updateLine(line.id, { taskType: event.target.value as TaskType })
-                  }
+                  onChange={(event) => {
+                    updateLine(line.id, { taskType: event.target.value as TaskType });
+                    onFieldEdited?.(line.id, 'taskType');
+                  }}
                 >
                   {TASK_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -201,15 +244,19 @@ export default function WorkloadForm({ lines, onChange }: WorkloadFormProps) {
               </div>
 
               <div className="field">
-                <label htmlFor={`${line.id}-quality`}>Quality requirement</label>
+                <label htmlFor={`${line.id}-quality`}>
+                  Quality requirement
+                  {isInferred(line.id, 'qualityRequirement') && <InferredBadge />}
+                </label>
                 <select
                   id={`${line.id}-quality`}
                   value={line.qualityRequirement}
-                  onChange={(event) =>
+                  onChange={(event) => {
                     updateLine(line.id, {
                       qualityRequirement: event.target.value as QualityRequirement,
-                    })
-                  }
+                    });
+                    onFieldEdited?.(line.id, 'qualityRequirement');
+                  }}
                 >
                   {QUALITY_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
