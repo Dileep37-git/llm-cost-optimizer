@@ -35,3 +35,15 @@
 **Stuck on:** Getting Bhanu's answers out of X. His replies are in my X chat on my phone, but the encrypted chat history would not sync to the browser even after passcode recovery and approving chat download, so capturing his exact words for CUSTOMER_CONVERSATIONS.md is still pending.
 
 **Tomorrow:** Plain-English intake — free-text workload description converted to structured fields with validation and a review step, falling back to the manual form; check outreach replies and use the backup contacts if fewer than 2 more conversations are booked by noon.
+
+## Day 4 — 2026-12-21
+
+**Hours worked:** 2
+
+**Shipped today:** Pushed the TokenTrim plain-English intake in six batches, all with green CI (runs #8–#15): intake schema validation, prompt and client with manual fallback; the serverless intake endpoint with per-IP rate limit and a hard daily cap; the intake panel with "AI-guessed — please check" badges; a review-before-calculate step so nothing is priced until the user confirms the extracted lines; styles; and PROMPTS.md, architecture and test docs (72 automated tests). The Day 4 code was pre-built with AI assistance on 20 December; today I reviewed it in three parts (visitor flow, failure fallback, server safety), confirmed I can explain it, and approved the push. On outreach: I checked Bhanu Teja P's X thread and found my 5 questions had not actually been sent on Sunday, so I sent them today in three blocks and confirmed all three are visible in the thread; his answers are pending. Backup outreach went to five more indie makers (Mukesh Jaipur, Tushar Kapil, Manish Rana, Aqeel Shamsudheen, Manu Arora). Created and verified the free Gemini, Upstash and Resend keys for Tuesday's deploy.
+
+**Learned:** Every AI failure needs a manual fallback. The intake can time out, return bad JSON, or invent a model name, so each failure lands on the manual form with the visitor's work untouched — and the app still works with the AI helper switched off.
+
+**Stuck on:** Waiting for customer replies. Bhanu's answers and the backup outreach replies are still pending, and all 3 conversations must finish by Tuesday.
+
+**Tomorrow:** Day 5 — review the pre-built backend (report storage, /r/:id share URLs, lead email), set the Vercel environment variables, deploy, run live tests, and finish all 3 customer conversations (Bhanu's answers plus two more; rescue candidates ready if replies are short).
