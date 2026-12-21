@@ -79,6 +79,34 @@ export interface LongPromptPricing {
   batchOutputPricePer1M: number | null;
 }
 
+/**
+ * Fields of a workload line that the plain-English intake (Day 4) can fill.
+ * Used to mark which extracted values were inferred by the LLM rather than
+ * stated directly by the visitor.
+ */
+export type IntakeFieldName =
+  | 'provider'
+  | 'modelId'
+  | 'requestsPerMonth'
+  | 'avgInputTokens'
+  | 'avgOutputTokens'
+  | 'taskType'
+  | 'qualityRequirement'
+  | 'repeatedPrefixPct'
+  | 'delayTolerantPct';
+
+/**
+ * A workload line produced by the plain-English intake, before the visitor
+ * reviews it. `inferredFields` lists every value the LLM guessed (for
+ * example a default repeated-prefix %) instead of reading directly from the
+ * visitor's text; the UI marks those fields so the visitor checks them
+ * before calculating. An IntakeLine is a WorkloadLine plus this review
+ * metadata — the cost engine only ever sees the WorkloadLine fields.
+ */
+export interface IntakeLine extends WorkloadLine {
+  inferredFields: IntakeFieldName[];
+}
+
 /** Published pricing for one model. All prices are USD per 1M tokens. */
 export interface ModelPricing {
   provider: string;

@@ -1,5 +1,5 @@
-import { getModelById } from './pricing';
-import type { QualityRequirement, TaskType, WorkloadLine } from './types';
+import { MODELS, getModelById } from './pricing';
+import type { IntakeFieldName, IntakeLine, QualityRequirement, TaskType } from './types';
 
 /**
  * Validation for structured workload JSON produced by the plain-English
@@ -10,6 +10,12 @@ import type { QualityRequirement, TaskType, WorkloadLine } from './types';
  * ok=false with fallbackToManualForm=true, and the UI falls back to the
  * manual form with a clear message. Cost maths never comes from the LLM;
  * validated lines still go through the deterministic cost engine.
+ *
+ * This module is shared by three callers, so the rules can never drift:
+ * the serverless endpoint (api/intake.ts) validates model output before
+ * returning it, the browser client re-validates what it receives, and
+ * App.tsx reuses it to sanity-check workload lines restored from
+ * localStorage.
  */
 
 export const TASK_TYPES: TaskType[] = [
@@ -27,6 +33,25 @@ export const QUALITY_REQUIREMENTS: QualityRequirement[] = [
   'cheapest-that-works',
 ];
 
+/** Every field name an intake line may list in `inferredFields`. */
+export const INTAKE_FIELD_NAMES: IntakeFieldName[] = [
+  'provider',
+  'modelId',
+  'requestsPerMonth',
+  'avgInputTokens',
+  'avgOutputTokens',
+  'taskType',
+  'qualityRequirement',
+  'repeatedPrefixPct',
+  'delayTolerantPct',
+];
+
+/** Hard caps: an intake response with more lines than this is rejected. */
+export const MAX_INTAKE_LINES = 10;
+/** Sanity ceilings so a hallucinated huge number cannot reach the engine. */
+export const MAX_REQUESTS_PER_MONTH = 100_000_000;
+export const MAX_TOKENS_PER_REQUEST = 2_000_000;
+
 export interface IntakeValidationResult {
   /** True only when every line passed every check. */
   ok: boolean;
@@ -35,16 +60,17 @@ export interface IntakeValidationResult {
   /** True when the UI should fall back to the manual workload form. */
   fallbackToManualForm: boolean;
   /** Normalised workload lines, present only when ok is true. */
-  lines?: WorkloadLine[];
+  lines?: IntakeLine[];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function checkNonNegativeNumber(
+function checkBoundedNumber(
   value: unknown,
   path: string,
+  max: number,
   errors: string[],
 ): number | null {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
@@ -55,20 +81,44 @@ function checkNonNegativeNumber(
     errors.push(`${path}: must be 0 or more`);
     return null;
   }
+  if (value > max) {
+    errors.push(`${path}: must be ${max} or less`);
+    return null;
+  }
   return value;
 }
 
 function checkPercentage(value: unknown, path: string, errors: string[]): number | null {
-  const num = checkNonNegativeNumber(value, path, errors);
-  if (num === null) return null;
-  if (num > 100) {
-    errors.push(`${path}: must be between 0 and 100`);
-    return null;
-  }
-  return num;
+  return checkBoundedNumber(value, path, 100, errors);
 }
 
-function validateLine(raw: unknown, index: number, errors: string[]): WorkloadLine | null {
+function checkInferredFields(
+  value: unknown,
+  path: string,
+  errors: string[],
+): IntakeFieldName[] | null {
+  // inferredFields is optional: older payloads (and lines restored from
+  // localStorage) may not carry it. Absent means "nothing was inferred".
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) {
+    errors.push(`${path}: must be an array of field names`);
+    return null;
+  }
+  const fields: IntakeFieldName[] = [];
+  for (const entry of value) {
+    if (typeof entry === 'string' && INTAKE_FIELD_NAMES.includes(entry as IntakeFieldName)) {
+      if (!fields.includes(entry as IntakeFieldName)) {
+        fields.push(entry as IntakeFieldName);
+      }
+    } else {
+      errors.push(`${path}: unknown field name ${JSON.stringify(entry)}`);
+      return null;
+    }
+  }
+  return fields;
+}
+
+function validateLine(raw: unknown, index: number, errors: string[]): IntakeLine | null {
   const path = `lines[${index}]`;
   if (!isRecord(raw)) {
     errors.push(`${path}: must be an object`);
@@ -116,9 +166,24 @@ function validateLine(raw: unknown, index: number, errors: string[]): WorkloadLi
     errors.push(`${path}.modelId: must be a non-empty string`);
   }
 
-  const requestsPerMonth = checkNonNegativeNumber(raw.requestsPerMonth, `${path}.requestsPerMonth`, errors);
-  const avgInputTokens = checkNonNegativeNumber(raw.avgInputTokens, `${path}.avgInputTokens`, errors);
-  const avgOutputTokens = checkNonNegativeNumber(raw.avgOutputTokens, `${path}.avgOutputTokens`, errors);
+  const requestsPerMonth = checkBoundedNumber(
+    raw.requestsPerMonth,
+    `${path}.requestsPerMonth`,
+    MAX_REQUESTS_PER_MONTH,
+    errors,
+  );
+  const avgInputTokens = checkBoundedNumber(
+    raw.avgInputTokens,
+    `${path}.avgInputTokens`,
+    MAX_TOKENS_PER_REQUEST,
+    errors,
+  );
+  const avgOutputTokens = checkBoundedNumber(
+    raw.avgOutputTokens,
+    `${path}.avgOutputTokens`,
+    MAX_TOKENS_PER_REQUEST,
+    errors,
+  );
   const repeatedPrefixPct = checkPercentage(raw.repeatedPrefixPct, `${path}.repeatedPrefixPct`, errors);
   const delayTolerantPct = checkPercentage(raw.delayTolerantPct, `${path}.delayTolerantPct`, errors);
 
@@ -141,6 +206,8 @@ function validateLine(raw: unknown, index: number, errors: string[]): WorkloadLi
     );
   }
 
+  const inferredFields = checkInferredFields(raw.inferredFields, `${path}.inferredFields`, errors);
+
   if (
     provider === null ||
     modelId === null ||
@@ -150,7 +217,8 @@ function validateLine(raw: unknown, index: number, errors: string[]): WorkloadLi
     repeatedPrefixPct === null ||
     delayTolerantPct === null ||
     taskType === null ||
-    qualityRequirement === null
+    qualityRequirement === null ||
+    inferredFields === null
   ) {
     return null;
   }
@@ -166,12 +234,16 @@ function validateLine(raw: unknown, index: number, errors: string[]): WorkloadLi
     qualityRequirement,
     repeatedPrefixPct,
     delayTolerantPct,
+    inferredFields,
   };
 }
 
 /**
  * Validate an intake payload: either an array of workload lines, or an
  * object with a `lines` array. Returns normalised lines when valid.
+ * An empty lines array is a failure (the text described no workload), so
+ * the UI falls back to the manual form with a "could not find a workload"
+ * message instead of silently clearing the visitor's lines.
  */
 export function validateIntakePayload(payload: unknown): IntakeValidationResult {
   const errors: string[] = [];
@@ -186,8 +258,18 @@ export function validateIntakePayload(payload: unknown): IntakeValidationResult 
     return { ok: false, errors, fallbackToManualForm: true };
   }
 
-  const lines: WorkloadLine[] = [];
-  (rawLines as unknown[]).forEach((raw, index) => {
+  const rawArray = rawLines as unknown[];
+  if (rawArray.length === 0) {
+    errors.push('lines: no workload lines found');
+    return { ok: false, errors, fallbackToManualForm: true };
+  }
+  if (rawArray.length > MAX_INTAKE_LINES) {
+    errors.push(`lines: too many lines (maximum ${MAX_INTAKE_LINES})`);
+    return { ok: false, errors, fallbackToManualForm: true };
+  }
+
+  const lines: IntakeLine[] = [];
+  rawArray.forEach((raw, index) => {
     const line = validateLine(raw, index, errors);
     if (line) lines.push(line);
   });
@@ -198,12 +280,42 @@ export function validateIntakePayload(payload: unknown): IntakeValidationResult 
   return { ok: true, errors: [], fallbackToManualForm: false, lines };
 }
 
-/** Parse raw LLM output text as JSON, then validate it. */
-export function parseAndValidateIntake(text: string): IntakeValidationResult {
-  let parsed: unknown;
+/**
+ * Extract the first JSON object/array from model output text.
+ *
+ * Structured output should return bare JSON, but local testing on
+ * 20 December 2026 (Day 4 pre-build) showed a naive `JSON.parse` breaks
+ * the moment the model wraps its answer in prose or a Markdown fence
+ * ("Here is the workload: ```json ... ```"). This extractor is the fix:
+ * it finds the outermost {...} or [...] span and parses only that. It
+ * never repairs numbers or invents fields — anything extracted still has
+ * to pass validateIntakePayload, and unparseable text still falls back.
+ */
+export function extractJsonFromText(text: string): unknown | null {
+  const trimmed = text.trim();
   try {
-    parsed = JSON.parse(text);
+    return JSON.parse(trimmed) as unknown;
   } catch {
+    // Fall through to span extraction.
+  }
+  const firstBrace = trimmed.indexOf('{');
+  const firstBracket = trimmed.indexOf('[');
+  const starts = [firstBrace, firstBracket].filter((i) => i >= 0);
+  if (starts.length === 0) return null;
+  const start = Math.min(...starts);
+  const end = Math.max(trimmed.lastIndexOf('}'), trimmed.lastIndexOf(']'));
+  if (end <= start) return null;
+  try {
+    return JSON.parse(trimmed.slice(start, end + 1)) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+/** Parse raw LLM output text as JSON (tolerating prose/fences), then validate it. */
+export function parseAndValidateIntake(text: string): IntakeValidationResult {
+  const parsed = extractJsonFromText(text);
+  if (parsed === null) {
     return {
       ok: false,
       errors: ['payload: response was not valid JSON'],
@@ -212,3 +324,53 @@ export function parseAndValidateIntake(text: string): IntakeValidationResult {
   }
   return validateIntakePayload(parsed);
 }
+
+/**
+ * JSON Schema for the intake response, sent to the LLM provider as its
+ * structured-output schema (Gemini `responseSchema`, OpenRouter
+ * `response_format`). The modelId enum is generated from the pricing
+ * catalogue so the model can only pick models the engine can price —
+ * and validateIntakePayload still re-checks every value in code, because
+ * a schema-constrained model can still pick the wrong enum member or an
+ * out-of-range number.
+ */
+export const INTAKE_RESPONSE_SCHEMA = {
+  type: 'object',
+  properties: {
+    lines: {
+      type: 'array',
+      maxItems: MAX_INTAKE_LINES,
+      items: {
+        type: 'object',
+        properties: {
+          provider: { type: 'string' },
+          modelId: { type: 'string', enum: MODELS.map((model) => model.modelId) },
+          requestsPerMonth: { type: 'number', minimum: 0, maximum: MAX_REQUESTS_PER_MONTH },
+          avgInputTokens: { type: 'number', minimum: 0, maximum: MAX_TOKENS_PER_REQUEST },
+          avgOutputTokens: { type: 'number', minimum: 0, maximum: MAX_TOKENS_PER_REQUEST },
+          taskType: { type: 'string', enum: [...TASK_TYPES] },
+          qualityRequirement: { type: 'string', enum: [...QUALITY_REQUIREMENTS] },
+          repeatedPrefixPct: { type: 'number', minimum: 0, maximum: 100 },
+          delayTolerantPct: { type: 'number', minimum: 0, maximum: 100 },
+          inferredFields: {
+            type: 'array',
+            items: { type: 'string', enum: [...INTAKE_FIELD_NAMES] },
+          },
+        },
+        required: [
+          'provider',
+          'modelId',
+          'requestsPerMonth',
+          'avgInputTokens',
+          'avgOutputTokens',
+          'taskType',
+          'qualityRequirement',
+          'repeatedPrefixPct',
+          'delayTolerantPct',
+          'inferredFields',
+        ],
+      },
+    },
+  },
+  required: ['lines'],
+} as const;
