@@ -52,6 +52,8 @@
 a:focus-visible,
 input:focus-visible,
 select:focus-visible,
+textarea:focus-visible,
+.intake-status:focus-visible,
 .table-wrap:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -169,6 +171,111 @@ select:focus-visible,
   font-size: 0.85rem;
   color: var(--danger);
   font-weight: 600;
+}
+
+/* Plain-English intake (Day 4) */
+
+.intake-panel {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  padding: 1rem 1.1rem 1.2rem;
+  margin-bottom: 1.25rem;
+}
+
+.intake-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin-bottom: 0.9rem;
+}
+
+.toggle-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-strong);
+  cursor: pointer;
+}
+
+.toggle-label input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--accent);
+}
+
+.intake-panel textarea {
+  width: 100%;
+  padding: 0.6rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-strong);
+  font: inherit;
+  resize: vertical;
+}
+
+.intake-panel textarea[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.intake-panel textarea:disabled {
+  opacity: 0.55;
+}
+
+.intake-status {
+  margin-top: 0.9rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-strong);
+}
+
+.intake-status-success {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.intake-status-fallback {
+  border-left: 3px solid var(--danger);
+}
+
+/* AI-guessed field marks: badge text + dashed border, never colour alone */
+
+.inferred-badge {
+  display: inline-block;
+  margin-left: 0.45rem;
+  padding: 0.05rem 0.5rem;
+  border: 1px dashed var(--accent-strong);
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent-strong);
+  font-size: 0.72rem;
+  font-weight: 700;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.line-inferred-note {
+  font-weight: 500;
+  color: var(--text);
+  font-size: 0.88rem;
+}
+
+.review-gate {
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-bg);
+  padding: 1.1rem 1.2rem;
+}
+
+.review-gate p {
+  margin-bottom: 0.9rem;
+  max-width: 44rem;
 }
 
 /* Results: hero + summary cards */
@@ -376,6 +483,11 @@ select:focus-visible,
   .lever-bar {
     transition: none;
   }
+
+  .button,
+  .intake-panel textarea {
+    transition: none;
+  }
 }
 
 /* Per-line results */
@@ -507,8 +619,21 @@ select:focus-visible,
   .hero-summary,
   .lever-chart-section,
   .result-line,
-  .callout {
+  .callout,
+  .intake-panel,
+  .review-gate {
     padding: 0.9rem 0.85rem 1rem;
+  }
+
+  .intake-toggles {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .intake-panel .form-actions .button,
+  .review-gate .button {
+    width: 100%;
+    text-align: center;
   }
 
   .lever-chart-label {
