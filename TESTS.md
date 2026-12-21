@@ -79,14 +79,66 @@ $55.98/month, annual saving about $37,728.
 | 39 | a non-positive total is safe | A negative total saving gives 0% shares, all finite. |
 | 40 | aggregates savings across lines before sharing them out | Two lines: aggregate downgrade saving is the sum of both lines; shares still sum to 100%. |
 
+## Intake validation, Day 4 additions — `src/engine/intakeValidation.test.ts`
+
+| # | Test | What it covers |
+|---|---|---|
+| 41 | preserves inferredFields so the UI can mark AI-guessed values | `inferredFields` survive validation unchanged, so the form can badge estimated fields. |
+| 42 | treats a missing inferredFields as "nothing inferred" (localStorage lines) | Lines without `inferredFields` (manual entry, restored storage) validate with an empty list. |
+| 43 | rejects unknown or wrongly-typed inferredFields entries | A made-up field name (`monthlyCost`) or a non-array value is rejected with the field named. |
+| 44 | rejects NaN, infinite and over-ceiling numbers | NaN token counts and a 999-billion request count fail the numeric bounds instead of reaching the engine. |
+| 45 | rejects an unknown quality requirement | `premium` is not one of the three quality values. |
+| 46 | empty lines fall back instead of clearing the visitor workload | `{"lines": []}` (text described no workload) returns the manual-form fallback. |
+| 47 | rejects more lines than the intake cap allows | 11 lines exceed the 10-line intake cap. |
+| 48 | prose-wrapped JSON breaks a naive parser but is extracted and validated | The breaking input from local Day 4 testing: prose + Markdown fence around valid JSON throws under `JSON.parse` alone, then extraction + validation succeeds with inferred marks intact. |
+| 49 | prose-wrapped JSON with an unknown model is still rejected after extraction | Extraction never bypasses the schema check: `gpt-99-ultra` is rejected. |
+| 50 | extractJsonFromText returns null for text with no JSON span | Plain prose and truncated JSON extract to null (→ fallback). |
+
+## Intake client — `src/engine/intakeClient.test.ts` (Day 4)
+
+| # | Test | What it covers |
+|---|---|---|
+| 51 | valid extraction returns reviewable lines with inferred marks preserved | A 200 response with valid lines yields status `success`, the catalogue model id and the inferred-field list. |
+| 52 | AI off never calls the transport and leaves the manual path unaffected | With AI off the transport is not invoked and the message points at the manual form. |
+| 53 | empty and over-long input are rejected before any transport call | Blank text and 4,001 characters return `invalid-input` with no network call. |
+| 54 | network failure falls back to the manual form with a clear message | A throwing transport yields `fallback` plus the "fill in the form below by hand" message. |
+| 55 | timeout falls back instead of hanging | A transport that never resolves is cut off by the client timeout. |
+| 56 | non-200 responses map to friendly fallback messages | 429 `rate_limited` says "wait a minute"; 503 `ai_unavailable` says the form works without AI. |
+| 57 | schema-invalid server output falls back (client re-validates) | A 200 naming `gpt-99-ultra` is rejected by the client's own validator. |
+| 58 | empty lines from the server fall back with the manual-form message | `{"lines": []}` from the server is a fallback, not a cleared form. |
+| 59 | non-JSON 200 body falls back | A null body on a 200 response still falls back safely. |
+| 60 | HTTP transport posts JSON to /api/intake and tolerates non-JSON replies | The production transport POSTs `{"text": ...}` and turns an unparseable reply into `{status, body: null}`. |
+| 61 | stub transport extracts the example text and labels itself demo | Demo mode extracts GPT-6.2 Sol, 200,000 requests, 4,000/800 tokens from the example text and its message says no real AI model was used. |
+| 62 | stub extractor marks guessed fields inferred and returns no lines for non-workloads | A sparse description gets inferred marks on guessed numbers; a weather sentence extracts zero lines. |
+
+## Intake server — `src/server/intakeHandler.test.ts` (Day 4)
+
+| # | Test | What it covers |
+|---|---|---|
+| 63 | valid model output returns 200 with validated lines | Fake-transport model text passes validation and returns lines with inferred fields. |
+| 64 | rejects non-POST, missing text and over-long text before any LLM call | 405/400 responses with zero provider calls. |
+| 65 | missing API key (null transport) reports ai_unavailable, never a key | 503 `ai_unavailable`; the response contains no key material. |
+| 66 | LLM failure and invalid LLM output both map to typed fallback errors | Provider throw → `llm_failed` (detail stays server-side); non-JSON and unknown-model output → `invalid_llm_output`. |
+| 67 | per-IP rate limit blocks bursts but not other IPs | The third rapid request from one IP gets 429 `rate_limited`; a different IP still succeeds. |
+| 68 | rate limiter window slides with time | A request is allowed again once the window has passed. |
+| 69 | daily cap stops at the request ceiling and resets next UTC day | After the daily request ceiling, calls get 429 `daily_cap_reached`; the next UTC day succeeds. |
+| 70 | daily cap also stops on estimated cost, well under $5/day | A worst-case 4,000-char call estimates under $0.01, and the cost ceiling binds before the request ceiling. |
+| 71 | Gemini adapter sends structured-output config and the key only as a header | `responseMimeType: application/json` + `responseSchema` are sent; the key is in the `x-goog-api-key` header and never in the URL. |
+| 72 | Gemini adapter throws on provider errors without leaking the key | A provider 500 becomes a status-only error with no key material. |
+
 ## Coverage notes
 
 - The brief's minimums are covered: 19 cost-engine tests (5+ required),
-  including the no-double-counting identity (test 5), and 9 LLM-output
+  including the no-double-counting identity (test 5), and 19 LLM-output
   validation tests (2+ required).
 - Day 3 added 12 tests for the results page's pure helpers (recommendation
   sentences and lever shares), taking the suite to 40 tests. The helpers
   live in `src/engine/` precisely so this maths is tested without a browser.
+- Day 4 added 32 intake tests (validator hardening, client failure
+  mapping, server rate-limit/daily-cap/provider-adapter units), taking
+  the suite to 72 tests. All LLM interaction in tests uses fake
+  transports — no test makes a live model call or needs an API key.
 - Remaining UI behaviour (form persistence across reload, inline validation
-  messages, chart/table rendering, the two savings states) is verified
-  manually in the browser during development.
+  messages, chart/table rendering, the two savings states, intake panel
+  states and AI-guessed badges) is verified manually in the browser
+  during development.
