@@ -1,10 +1,11 @@
 import { useMemo, useState, type FormEvent } from 'react';
+import IntakePanel from './components/IntakePanel';
 import WorkloadForm, { WORKLOAD_STORAGE_KEY } from './components/WorkloadForm';
 import { EXAMPLE_WORKLOAD_LINE, analyseWorkload } from './engine/costEngine';
 import { validateIntakePayload } from './engine/intakeValidation';
 import { aggregateLeverShares } from './engine/leverShares';
 import { buildRecommendationReason } from './engine/recommendationText';
-import type { LineResult, TaskType, WorkloadLine } from './engine/types';
+import type { IntakeFieldName, IntakeLine, LineResult, TaskType, WorkloadLine } from './engine/types';
 import './App.css';
 
 /**
@@ -300,7 +301,57 @@ function LineBreakdown({
 
 export default function App() {
   const [lines, setLines] = useState<WorkloadLine[]>(loadInitialLines);
+  // Day 4 intake review state: which fields the AI guessed (per line id),
+  // and whether extracted lines are still waiting for the visitor's
+  // review. Results stay hidden behind the review step until the visitor
+  // confirms — extracted values are never priced sight-unseen.
+  const [inferredByLineId, setInferredByLineId] = useState<Record<string, IntakeFieldName[]>>({});
+  const [reviewPending, setReviewPending] = useState(false);
+  const [reviewDemo, setReviewDemo] = useState(false);
   const result = useMemo(() => analyseWorkload(lines), [lines]);
+
+  const handleExtracted = (extracted: IntakeLine[], demo: boolean) => {
+    // Fresh ids so React keys and localStorage never collide with the
+    // visitor's previous lines; inferred marks travel with each line.
+    const stamp = Date.now().toString(36);
+    const nextLines: WorkloadLine[] = [];
+    const nextInferred: Record<string, IntakeFieldName[]> = {};
+    extracted.forEach((line, index) => {
+      const id = `intake-${stamp}-${index + 1}`;
+      const { inferredFields, ...workload } = line;
+      nextLines.push({ ...workload, id });
+      if (inferredFields.length > 0) nextInferred[id] = inferredFields;
+    });
+    setLines(nextLines);
+    setInferredByLineId(nextInferred);
+    setReviewDemo(demo);
+    setReviewPending(true);
+  };
+
+  const handleFieldEdited = (lineId: string, field: IntakeFieldName) => {
+    setInferredByLineId((current) => {
+      const fields = current[lineId];
+      if (!fields || !fields.includes(field)) return current;
+      const remaining = fields.filter((f) => f !== field);
+      const next = { ...current };
+      if (remaining.length === 0) {
+        delete next[lineId];
+      } else {
+        next[lineId] = remaining;
+      }
+      return next;
+    });
+  };
+
+  const handleLinesChange = (next: WorkloadLine[]) => {
+    setLines(next);
+    // Drop inferred marks for lines that no longer exist.
+    setInferredByLineId((current) => {
+      const ids = new Set(next.map((line) => line.id));
+      const kept = Object.entries(current).filter(([id]) => ids.has(id));
+      return kept.length === Object.keys(current).length ? current : Object.fromEntries(kept);
+    });
+  };
 
   const showMeterlineCall = result.totalMonthlySaving > 1000;
   const alreadyEfficient = result.totalMonthlySaving < 50;
@@ -311,16 +362,43 @@ export default function App() {
         <p className="eyebrow">Meterline</p>
         <h1>{PRODUCT_NAME}</h1>
         <p className="intro">
-          Describe your LLM workload and see, line by line, what it costs today, which cheaper
-          models still meet your quality bar, and how much prompt caching, batch pricing, routing
-          and committed capacity could save you every month. No login — your numbers stay in your
-          browser.
+          Describe your LLM workload — in plain English or with the form — and see, line by line,
+          what it costs today, which cheaper models still meet your quality bar, and how much
+          prompt caching, batch pricing, routing and committed capacity could save you every
+          month. No login needed; the cost maths runs in your browser from published prices.
         </p>
       </header>
 
       <main>
-        <WorkloadForm lines={lines} onChange={setLines} />
+        <IntakePanel onExtracted={handleExtracted} />
 
+        <WorkloadForm
+          lines={lines}
+          onChange={handleLinesChange}
+          inferredByLineId={inferredByLineId}
+          onFieldEdited={handleFieldEdited}
+        />
+
+        {reviewPending ? (
+          <section className="results review-gate" aria-labelledby="review-heading">
+            <h2 id="review-heading">Review the filled-in lines, then calculate</h2>
+            <p>
+              {reviewDemo
+                ? 'Demo mode filled in the form above with a sample extraction (no real AI model was used). '
+                : 'The AI helper filled in the form above from your description. '}
+              Check every field — the ones marked “AI-guessed — please check” were estimated rather
+              than read from your words — edit anything that looks wrong, and calculate when the
+              lines describe your workload accurately. Nothing has been priced yet.
+            </p>
+            <button
+              type="button"
+              className="button button-primary"
+              onClick={() => setReviewPending(false)}
+            >
+              Looks good — calculate my savings
+            </button>
+          </section>
+        ) : (
         <section className="results" aria-labelledby="results-heading">
           <h2 id="results-heading">Your savings summary</h2>
 
@@ -398,6 +476,7 @@ export default function App() {
             />
           ))}
         </section>
+        )}
 
         <section className="assumptions" aria-labelledby="assumptions-heading">
           <h2 id="assumptions-heading">How this estimate works</h2>
