@@ -1,6 +1,6 @@
 # Architecture
 
-Updated on Day 4 (plain-English intake) — expanded as the build progresses. The app is an
+Updated on Day 5 (reports, sharing, lead capture, deploy readiness) — expanded as the build progresses. The app is an
 "LLM Cost Optimizer" for Meterline: a visitor describes their LLM workload,
 gets an instant breakdown of current spend and modelled savings, can save
 the report by email, and can share a public result URL. No login; email is
@@ -17,10 +17,12 @@ flowchart TD
     C --> E[Cost engine<br/>pure functions + pricing data]
     P[Pricing data<br/>src/engine/pricing.ts] --> E
     E --> R[Results<br/>headlines, per-line breakdown, top-3, lever chart]
-    R --> S[Shareable report<br/>public URL + OG image, Day 5]
-    R --> L[Lead capture<br/>email + transactional send, Day 5]
-    S --> DB[(Backend storage<br/>Day 5)]
+    R --> S[Shareable report<br/>Day 5: /r/:id + OG image]
+    R --> L[Lead capture<br/>Day 5: email after results]
+    S --> DB[(Upstash Redis<br/>reports, leads, counters)]
     L --> DB
+    S --> OG[api/og.tsx<br/>edge OG image]
+    L --> EM[Resend<br/>report email]
 ```
 
 ## Data flow
@@ -71,18 +73,21 @@ line's current/downgrade models, quality tier, task type and saving
 percentage. Both helpers are framework-free and unit-tested (TESTS.md
 29–40), so the sentences and percentages are as deterministic as the
 money maths. The two savings states branch on `totalMonthlySaving` only:
-above $1,000/month shows the "Book a Meterline call" CTA (a `#`
-placeholder until Day 5 lead capture), below $50/month shows the honest
-already-efficient message with a "Tell me when prices drop" email field
-that is UI-only on Day 3 — it stores and sends nothing until the Day 5
-backend exists, and says so on screen. Because everything derives
+above $1,000/month shows the "Book a Meterline call" CTA (Day 5: it
+anchors to the save/share panel, where the visitor saves the report
+and leaves an email for the follow-up), below $50/month shows the
+honest already-efficient message with a "Tell me when prices drop"
+email field (Day 5: wired to the real lead endpoint, with the
+server's email status reported honestly on screen). Because everything derives
 synchronously from form state, results update on every keystroke with no
 loading state and no layout shift.
-4. From Day 5, results can be saved: the report (with email/company
-   stripped from the public version) is stored in a real backend, exposed
-   at a unique shareable URL with a dynamically generated Open Graph image
-   showing the savings figure, and emailed to the visitor through a
-   transactional email provider.
+4. From Day 5, results can be saved and shared (next section): the
+   server recomputes the report from the workload lines, stores it
+   under an unguessable id, and serves a public view at /r/:id with a
+   dynamic Open Graph image. Email/company live only in the private
+   stored record; the public projection is built field by field so
+   they cannot appear. A visitor who leaves an email after seeing
+   results gets the report link by transactional email.
 
 ## Stack rationale
 
@@ -102,9 +107,13 @@ loading state and no layout shift.
   and the Lighthouse budget safe — revisited if the results page needs
   richer components on Day 3).
 - **localStorage for form persistence** meets the brief's
-  reload-persistence requirement with zero backend; report storage (Day 5)
-  moves to a hosted Postgres (Supabase/Neon) or Cloudflare D1, chosen for
-  a free tier, simple SQL and row-level simplicity for public report reads.
+  reload-persistence requirement with zero backend. Report storage
+  (Day 5) uses Upstash Redis over its REST API: the data is small
+  (one JSON record per report, counters, leads), every access is by
+  key, and the free tier covers this build's volume with room to
+  spare — a SQL database would add schema and connection weight for
+  no benefit at this scale. The store sits behind one async interface
+  (`src/server/store.ts`), so swapping it later is one module.
 
 ## Plain-English intake (Day 4) and bounding LLM cost and latency
 
@@ -143,10 +152,10 @@ real AI result) lets the review flow be checked without a key.
   first — well under the brief's $5/day bound (the Gemini free tier
   costs $0, but the cap code exists so the bound holds on a paid tier).
   When a cap is hit, the endpoint returns a friendly "describe it
-  manually" response and the app continues without AI. The counters
-  are in-memory for Day 4; because serverless instances are ephemeral,
-  **Day 5 replaces them with a persistent store** (Upstash Redis or
-  the report database) so the bound is global across instances.
+  manually" response and the app continues without AI. Since Day 5
+  the counters run on the shared async store (Upstash Redis in
+  production), so the bound is global across serverless instances;
+  the in-memory fallback is local/demo only and labelled as such.
 - **Validation before use.** LLM output is parsed (tolerating
   prose-wrapped JSON, a failure mode found in local testing — see
   PROMPTS.md) and checked by `validateIntakePayload` (schema, enums,
@@ -158,6 +167,92 @@ real AI result) lets the review flow be checked without a key.
   computed by the engine from published prices — never generated by the
   LLM — so a bad LLM response can at worst produce a rejected form, never a
   wrong savings figure.
+
+## Reports, sharing and lead capture (Day 5)
+
+**Saving a report.** After results, "Save this report & get a share
+link" POSTs the workload lines to `api/report.ts` (logic in
+`src/server/report.ts`). The server re-validates the lines with the
+intake validator and recomputes every number with the deterministic
+engine — client-sent savings are never read, so a tampered request
+can only produce numbers the engine itself computed. The report is
+stored as one JSON record under `report:<id>` with a 90-day TTL;
+ids are 18 CSPRNG bytes in base64url (24 characters), so share URLs
+are unguessable. Saves are rate-limited (10/min/IP, 500/day).
+
+**The public view and privacy projection.** `GET /api/report?id=`
+returns only `toPublicReport(stored)`: a fresh object built field by
+field (totals, lever shares, per-line summaries with reasons and
+top-3). The stored record may carry a private `lead` (email/company)
+once a visitor requests the email; the projection never copies it,
+and the public types in `src/engine/reportTypes.ts` have no lead
+fields at all. A unit test attaches a lead, fetches the public view,
+and asserts neither the address/company strings nor the words
+email/company/lead appear anywhere in the JSON. The share page meta,
+the OG image and the lead email all read through the same
+projection, so there is exactly one exit point for public data.
+
+**Share links and crawler previews.** `vercel.json` rewrites
+`/r/:id` to `api/share.ts`, which returns a small HTML page with
+per-report Open Graph/Twitter meta (title and description from the
+real numbers, `og:image` pointing at `/api/og?id=...`) and
+immediately redirects human visitors to the SPA report view at
+`/?r=:id` (meta-refresh + JS + a visible link). Vercel rewrites
+cannot cleanly split crawlers from humans by user agent, so this
+one-extra-hop design is the honest trade-off: crawlers get rich
+previews, humans get the full report (headline totals, per-line
+reasons, the same lever chart component as the live results, the
+>$1,000 Meterline state and the <$50 honest state, plus a "Run your
+own numbers" CTA). A missing or expired report returns 404 with
+generic TokenTrim meta and no other report's numbers.
+
+**OG image.** `api/og.tsx` is a Vercel edge function using
+`@vercel/og` to render a 1200×630 PNG: TokenTrim branding,
+current → optimised, monthly and annual saving. All text/number
+formatting lives in `src/server/ogText.ts` and is unit-tested; the
+pixels themselves can only be verified on Vercel's edge runtime
+after deploy (locally we type-check and test the text). The response
+is CDN-cached for a day via `vercel.json` headers. With the
+in-memory storage fallback the edge instance cannot see reports
+saved by the Node functions, so local cards fall back to the generic
+card; production reads Upstash over REST from the edge.
+
+**Lead capture.** The email form appears only after results.
+`POST /api/lead` (`src/server/lead.ts`) validates strictly (email
+shape + 254-char cap, company ≤120 chars, control characters
+rejected, report id must exist), applies a 5/min/IP limit and a
+200/day ceiling on the shared store, stores the lead against the
+report server-side, and emails the report link through Resend —
+only when `RESEND_API_KEY` and `LEAD_FROM_EMAIL` are configured.
+Without them the response is an honest `emailStatus:
+"not_configured"` ("Saved. Email sending is not switched on yet…");
+a provider failure is `"send_failed"` with the lead still saved. A
+send is never faked. The email payload is built from the public
+report only and unit-tested with a fake transport.
+
+**Persistent limiter store.** Intake, report and lead endpoints
+share `src/server/store.ts`: an async counter/KV interface with an
+Upstash REST implementation (INCR/EXPIRE, INCRBYFLOAT for the spend
+cap, SET EX for reports; daily keys by UTC date) and an in-memory
+implementation used only when the Upstash env vars are absent. The
+memory fallback is labelled in code, docs and the save response
+(`persistentStorage: false`, which the UI surfaces as a demo-storage
+note). Known honest limits: the per-IP limiter is a fixed window
+(up to 2× burst across a bucket boundary; the daily caps are the
+hard bound), and the spend cap checks before incrementing, so heavy
+concurrency could overshoot by a few sub-cent calls — far inside
+the brief's $5/day bound.
+
+**Deploy shape.** One Vercel project: the Vite SPA plus five
+functions (`api/intake.ts`, `api/report.ts`, `api/lead.ts`,
+`api/share.ts`, `api/og.tsx`). `vercel.json` holds the /r/:id
+rewrite, function durations and OG/share cache headers.
+`.env.example` lists every variable by name with placeholders only:
+`GEMINI_API_KEY`, `LLM_PROVIDER`, `OPENROUTER_API_KEY`,
+`UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`,
+`RESEND_API_KEY`, `LEAD_FROM_EMAIL`, `PUBLIC_BASE_URL`. No secret
+reaches the browser bundle — verified by grepping `dist/` for key
+names and provider hosts (Day 5 notes record the exact checks).
 
 ## Scaling to 10,000 reports/day
 

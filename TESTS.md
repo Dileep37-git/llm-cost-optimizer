@@ -126,6 +126,85 @@ $55.98/month, annual saving about $37,728.
 | 71 | Gemini adapter sends structured-output config and the key only as a header | `responseMimeType: application/json` + `responseSchema` are sent; the key is in the `x-goog-api-key` header and never in the URL. |
 | 72 | Gemini adapter throws on provider errors without leaking the key | A provider 500 becomes a status-only error with no key material. |
 
+## Shared store + persistent limits — `src/server/store.test.ts` (Day 5)
+
+| # | Test | What it covers |
+|---|---|---|
+| 73 | counters increment and expire with the injected clock | Memory-store INCR/TTL behaviour: counts rise, then the key expires and restarts at 1. |
+| 74 | float counters accumulate for the spend cap | INCRBYFLOAT-style accumulation for the estimated-spend ceiling. |
+| 75 | key/value set+get honours TTL and push appends | SET/GET with expiry (report records), list push, missing keys read as null. |
+| 76 | per-IP limit blocks bursts but not other IPs or other prefixes | Async limiter: the third rapid hit from one IP is blocked; another IP and another endpoint prefix are unaffected. |
+| 77 | window rolls over with time | A request is allowed again in the next fixed window bucket. |
+| 78 | daily counter stops at the ceiling and resets next UTC day | Per-UTC-day ceiling (report saves, leads) with day-key rollover. |
+| 79 | spend cap binds on estimated cost before the request ceiling | The intake $1.00/day estimated-spend ceiling stops calls while requests remain. |
+| 80 | a store shared by two limiters keeps one global count (persistence point) | Two limiter instances over one store share the count — the property Upstash gives across serverless instances. |
+| 81 | incr sets EXPIRE only on creation; set uses EX with the TTL | Upstash REST commands (fake fetch): EXPIRE once per counter, SET ... EX 7776000 for 90-day reports, token as Bearer header. |
+| 82 | provider errors throw with status only, never the token | An Upstash 500 becomes a status-only error with no token material. |
+| 83 | falls back to the labelled memory store without Upstash env | No env vars → memory store, persistent=false. |
+| 84 | uses Upstash only when both env vars are present | URL alone still falls back; URL + token selects Upstash. |
+
+## Report storage + privacy — `src/server/report.test.ts` (Day 5)
+
+| # | Test | What it covers |
+|---|---|---|
+| 85 | generates 24-char base64url ids from 18 random bytes | Unguessable ids: 144 bits, URL-safe, distinct per call. |
+| 86 | validates id format strictly | Short ids, spaces and path-traversal strings are rejected. |
+| 87 | worked example recomputes to $3,200 -> $55.98 on the server | POST /api/report recomputes with the engine: $3,200.00 → $55.98, 201 with id + /r/:id URL. |
+| 88 | ignores client-claimed savings entirely | A body claiming $999,999 savings still stores the engine's $3,144.02 — client totals are never read. |
+| 89 | rejects invalid lines with the validator message | Unknown model id → 400 invalid_lines naming the problem. |
+| 90 | rejects a missing lines field and wrong methods | 400 for a body without lines; 405 for DELETE. |
+| 91 | email and company never appear in the public view | After a lead is attached, GET /api/report JSON contains neither the email/company strings nor the words email/company/lead. |
+| 92 | toPublicReport copies public fields only, even from a lead-carrying record | Projection keys are exactly the public set, and mutating the projection cannot corrupt the stored record. |
+| 93 | unknown or malformed ids 404/400 without leaking anything | Missing report → 404; traversal-style id → 400. |
+| 94 | create rate limit blocks bursts per IP | Second save inside the window at limit 1 → 429 rate_limited. |
+| 95 | stored reports round-trip through the KV store with a 90-day TTL | Save/get round-trip; the record is gone after 91 days. |
+
+## Lead capture — `src/server/lead.test.ts` (Day 5)
+
+| # | Test | What it covers |
+|---|---|---|
+| 96 | accepts a valid lead and trims fields | Email/company whitespace trimmed; value normalised. |
+| 97 | rejects malformed emails, oversized fields and bad report ids | Bad shapes, >254-char email, >120-char company, CRLF header-injection attempt, short report id. |
+| 98 | company is optional and empty company is dropped | Absent/empty company validates with no company field. |
+| 99 | builds subject/body from real report numbers with the share link | Email subject carries $3144.02/month; body carries $3200.00 and the /r/:id link; recipient appears only as To. |
+| 100 | escapes HTML in model names and reasons | A script-tag model name is escaped in the HTML body. |
+| 101 | Resend transport posts the payload with the key only as a header | POST to api.resend.com/emails; key in the Authorization header, never the URL. |
+| 102 | saves the lead and honestly reports not_configured without email env | No Resend env → lead stored, emailStatus not_configured, message says email is not switched on yet. |
+| 103 | sends via the fake transport and reports sent | Fake transport receives one message to the lead with the report link. |
+| 104 | a transport failure saves the lead and reports send_failed | Provider throw → lead still stored, emailStatus send_failed. |
+| 105 | rejects leads for missing reports and invalid input before storing | Unknown report → 404; bad email → 400; nothing stored. |
+| 106 | per-IP rate limit blocks lead bursts | Second lead inside the window at limit 1 → 429. |
+| 107 | owner notification lands even when the visitor copy is refused | Test-sender refusal on the visitor address → lead still saved, emailStatus send_failed, ownerNotified true, notification carries lead email + report link. |
+| 108 | no duplicate notification when the visitor is the operator | Visitor == LEAD_NOTIFY_EMAIL → exactly one email sent, ownerNotified true. |
+
+## Share meta + OG text — `src/server/share.test.ts` (Day 5)
+
+| # | Test | What it covers |
+|---|---|---|
+| 109 | title and description carry the real report numbers | OG title $3144.02/month; description $3200.00 → $55.98; og:image, canonical and redirect URLs correct. |
+| 110 | share HTML has OG/Twitter tags and redirects humans to the SPA view | og:image + summary_large_image tags; meta-refresh and link to /?r=:id. |
+| 111 | escapes HTML in meta values | Quotes/angle brackets escaped; a hostile id cannot break out of attributes. |
+| 112 | missing reports get generic meta, a 404, and no other numbers | Unknown id → generic TokenTrim meta with no report figures. |
+| 113 | an existing report serves 200 with its own meta | Stored report → 200 with its savings in the title. |
+| 114 | formats money for cards: grouped dollars, cents only when needed | $3,200 / $55.98 / $37,728 / NaN-safe $0. |
+| 115 | worked example card shows current -> optimised and annual saving | Headline, subline and annual line for the worked example. |
+| 116 | zero-saving and missing reports get honest generic cards | "Already running lean" for zero saving; generic card for null. |
+
+## Report client — `src/engine/reportClient.test.ts` (Day 5)
+
+| # | Test | What it covers |
+|---|---|---|
+| 117 | reads ?r= ids and rejects junk | Query parsing for shared-report links. |
+| 118 | builds share urls from an origin | /r/:id URL construction with trailing-slash handling. |
+| 119 | posts lines only and returns the saved id/url | Save payload contains exactly {lines} — no client savings are sent. |
+| 120 | maps server errors and network failures to honest messages | 429 message passes through; a throwing transport asks to check the connection. |
+| 121 | refuses a malformed 201 payload instead of sharing junk | Shape check rejects a 201 whose report is not a real public report. |
+| 122 | returns the public report on 200 and notFound on 404 | Shared-report fetch contract. |
+| 123 | shape check rejects NaN money and missing lines | NaN totals / non-array lines fail isPublicReportShape. |
+| 124 | passes emailStatus through untouched, including not_configured | The UI can never claim an email was sent when it was not. |
+| 125 | omits empty company and surfaces server validation messages | Payload hygiene + server message passthrough. |
+| 126 | posts JSON and tolerates non-JSON replies | HTTP transport turns an unparseable reply into {status, body: null}. |
+
 ## Coverage notes
 
 - The brief's minimums are covered: 19 cost-engine tests (5+ required),
@@ -138,7 +217,16 @@ $55.98/month, annual saving about $37,728.
   mapping, server rate-limit/daily-cap/provider-adapter units), taking
   the suite to 72 tests. All LLM interaction in tests uses fake
   transports — no test makes a live model call or needs an API key.
+- Day 5 added 54 tests (persistent store + async limiters, report
+  storage with server-side recompute and the privacy projection, lead
+  validation + email payload with a fake transport, share meta + OG
+  text, report client), taking the suite to 126 tests. No test makes
+  a live Redis, email or LLM call; Upstash and Resend run against
+  fake fetches that assert the exact commands/payloads. OG pixel
+  rendering is the one Day 5 surface tests cannot cover locally — it
+  needs Vercel's edge runtime and is verified after deploy.
 - Remaining UI behaviour (form persistence across reload, inline validation
   messages, chart/table rendering, the two savings states, intake panel
-  states and AI-guessed badges) is verified manually in the browser
-  during development.
+  states and AI-guessed badges, save/share and lead-form states, the
+  shared-report page) is verified manually in the browser during
+  development and again on the deployed URL on Day 5.

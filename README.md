@@ -38,21 +38,31 @@ Other scripts: `npm run typecheck`, `npm run lint`, `npm run build`.
 
 ## Status
 
-Day 4 of the six-day build: the plain-English intake is in — describe
-your workload in words and a serverless LLM call (Gemini structured
-output, key held server-side only, per-IP rate limit and a hard daily
-cap well under $5/day) fills in the workload form. Extracted values are
-validated in code against a schema before use, fields the AI estimated
-are marked "AI-guessed — please check", results wait behind a review
-step until you confirm the lines, and any AI failure falls back to the
-manual form with a clear message. A labelled demo mode (on-device
-sample extraction, no AI call) covers local review before deployment.
-Underneath: the Day 3 results page (hero numbers, lever chart, per-line
-reasons, top-3 comparison, the two savings states), the Day 2 React +
-TypeScript scaffold, deterministic cost engine with sourced pricing for
-17 models across six providers, workload form with reload persistence,
-72 automated tests, and CI. Shareable reports, lead capture and
-deployment land on Day 5; the live intake endpoint starts working once
-deployed with a `GEMINI_API_KEY` configured (see `.env.example`).
-Screenshots, a demo video and the deployed URL will be added here
-before submission.
+Day 5 of the six-day build: reports can be saved, shared and emailed.
+After seeing results, a visitor can save the report (the server
+recomputes every number from the workload lines — browser-sent savings
+are never trusted) and get an unguessable share link (/r/:id) with a
+rich social preview and a dynamically generated Open Graph image
+showing current → optimised and the annual saving. The public view is
+built field by field so email/company can never appear on it; leaving
+an email after results stores the lead server-side and emails the
+report link through Resend (when configured — otherwise the UI says
+email is not switched on yet, never faking a send). Every saved lead
+also emails a notification to the operator inbox (LEAD_NOTIFY_EMAIL)
+with the modelled saving and report link, flagging savings above
+$1,000/month for a Meterline call. Honest limitation: Resend's test
+sender can only deliver to the Resend account owner's inbox, so
+visitor copies to other addresses need a verified sending domain —
+the operator notification works either way, and the API reports each
+send's outcome separately instead of overstating it. Rate limits and
+the LLM daily spend cap now run on a persistent store (Upstash Redis;
+a clearly labelled in-memory fallback covers local/demo use), and the
+app is deploy-ready for Vercel (`vercel.json`, `.env.example` with
+placeholder names only). Underneath: the Day 4 plain-English intake
+(schema-validated, AI-guessed fields marked, manual fallback for every
+failure), the Day 3 results page, the Day 2 React + TypeScript
+scaffold, deterministic cost engine with sourced pricing for 17 models
+across six providers, workload form with reload persistence, 126
+automated tests, and CI. The deployed URL, screenshots and a demo
+video will be added here at submission time (Day 6) — no live URL is
+claimed yet.
