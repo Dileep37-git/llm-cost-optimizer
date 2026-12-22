@@ -13,15 +13,14 @@ import type { PublicReport } from '../src/engine/reportTypes';
  * number formatting lives in src/server/ogText.ts and is unit-tested;
  * this file only lays it out.
  *
- * Honest limits: @vercel/og renders on Vercel's edge runtime, so the
- * pixels are only verifiable after the Day 5 deploy (locally we can
- * type-check and unit-test the text, not render). With the in-memory
- * storage fallback the edge instance cannot see reports saved by the
- * Node functions, so local cards fall back to the generic card —
- * production uses Upstash, which the edge reads over REST.
+ * Honest limits: the first deploy (22 Dec) failed because the edge
+ * runtime rejected @vercel/og's Node-module references, so this
+ * function runs on the Node.js runtime instead; pixels are only
+ * verifiable after deploy (locally we type-check and unit-test the
+ * text, not render). Production reads reports from Upstash over REST.
  */
 
-export const config = { runtime: 'edge' };
+export const config = { runtime: 'nodejs' };
 
 async function loadReport(id: string | null): Promise<PublicReport | null> {
   if (!isValidReportId(id)) return null;
