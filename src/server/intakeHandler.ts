@@ -1,7 +1,7 @@
-import { INTAKE_MAX_CHARS } from '../engine/intakeClient';
-import { buildIntakeUserPrompt, INTAKE_RESPONSE_SCHEMA, INTAKE_SYSTEM_PROMPT } from '../engine/intakePrompt';
-import { parseAndValidateIntake } from '../engine/intakeValidation';
-import type { AsyncDailyCap, AsyncRateLimiter } from './store';
+import { INTAKE_MAX_CHARS } from '../engine/intakeClient.js';
+import { buildIntakeUserPrompt, INTAKE_RESPONSE_SCHEMA, INTAKE_SYSTEM_PROMPT } from '../engine/intakePrompt.js';
+import { parseAndValidateIntake } from '../engine/intakeValidation.js';
+import type { AsyncDailyCap, AsyncRateLimiter } from './store.js';
 
 /**
  * Server-side intake logic (Day 4), kept framework-free so it can be

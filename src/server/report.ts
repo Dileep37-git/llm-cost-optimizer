@@ -1,10 +1,10 @@
-import { analyseWorkload } from '../engine/costEngine';
-import { validateIntakePayload } from '../engine/intakeValidation';
-import { aggregateLeverShares } from '../engine/leverShares';
-import { buildRecommendationReason } from '../engine/recommendationText';
-import type { PublicLineSummary, PublicReport } from '../engine/reportTypes';
-import type { WorkloadLine } from '../engine/types';
-import type { AsyncDailyCounter, AsyncRateLimiter, KeyValueStore } from './store';
+import { analyseWorkload } from '../engine/costEngine.js';
+import { validateIntakePayload } from '../engine/intakeValidation.js';
+import { aggregateLeverShares } from '../engine/leverShares.js';
+import { buildRecommendationReason } from '../engine/recommendationText.js';
+import type { PublicLineSummary, PublicReport } from '../engine/reportTypes.js';
+import type { WorkloadLine } from '../engine/types.js';
+import type { AsyncDailyCounter, AsyncRateLimiter, KeyValueStore } from './store.js';
 
 /**
  * Report storage + shareable URLs (Day 5, brief requirement 5).

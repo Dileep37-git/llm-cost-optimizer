@@ -7,7 +7,7 @@ import {
   createServerStoreFromEnv,
   createUpstashStore,
   type CounterStore,
-} from './store';
+} from './store.js';
 
 /**
  * Day 5 store tests. Everything runs against fakes: the in-memory

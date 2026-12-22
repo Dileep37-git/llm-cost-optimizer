@@ -1,4 +1,4 @@
-import type { PublicReport } from '../engine/reportTypes';
+import type { PublicReport } from '../engine/reportTypes.js';
 
 /**
  * Text for the dynamic Open Graph image (Day 5). Pure helpers only:

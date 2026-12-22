@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { INTAKE_MAX_CHARS } from '../engine/intakeClient';
+import { INTAKE_MAX_CHARS } from '../engine/intakeClient.js';
 import {
   createGeminiTransport,
   estimateCallCostUsd,
   handleIntakeRequest,
   type IntakeDeps,
   type LlmTransport,
-} from './intakeHandler';
+} from './intakeHandler.js';
 import {
   createAsyncDailyCap,
   createAsyncRateLimiter,
   createMemoryStore,
   type CounterStore,
-} from './store';
+} from './store.js';
 
 // Day 5: the limiter/cap are async and store-backed. Each test gets a
 // fresh in-memory store (the same code path the Upstash store uses).

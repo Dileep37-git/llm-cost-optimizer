@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { EXAMPLE_WORKLOAD_LINE } from '../engine/costEngine';
-import { buildOgText, formatOgMoney } from './ogText';
-import { buildPublicReport, createReportStore } from './report';
-import { buildShareHtml, buildShareMeta, escapeHtml, handleShareRequest } from './share';
-import { createMemoryStore } from './store';
+import { EXAMPLE_WORKLOAD_LINE } from '../engine/costEngine.js';
+import { buildOgText, formatOgMoney } from './ogText.js';
+import { buildPublicReport, createReportStore } from './report.js';
+import { buildShareHtml, buildShareMeta, escapeHtml, handleShareRequest } from './share.js';
+import { createMemoryStore } from './store.js';
 
 /**
  * Day 5 share/OG tests: meta built from real numbers, HTML escaping,

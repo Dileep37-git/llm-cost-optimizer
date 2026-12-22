@@ -1,5 +1,5 @@
-import type { PublicReport } from '../engine/reportTypes';
-import { isValidReportId, toPublicReport, type ReportStore } from './report';
+import type { PublicReport } from '../engine/reportTypes.js';
+import { isValidReportId, toPublicReport, type ReportStore } from './report.js';
 
 /**
  * Share-page crawler preview (Day 5, brief requirement 5).

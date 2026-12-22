@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXAMPLE_WORKLOAD_LINE } from '../engine/costEngine';
+import { EXAMPLE_WORKLOAD_LINE } from '../engine/costEngine.js';
 import {
   buildPublicReport,
   createReportStore,
@@ -9,12 +9,12 @@ import {
   toPublicReport,
   type ReportDeps,
   type StoredReport,
-} from './report';
+} from './report.js';
 import {
   createAsyncDailyCounter,
   createAsyncRateLimiter,
   createMemoryStore,
-} from './store';
+} from './store.js';
 
 /**
  * Day 5 report tests: server-side recompute (client savings are never

@@ -1,6 +1,6 @@
-import type { PublicReport } from '../engine/reportTypes';
-import { isValidReportId, toPublicReport, type ReportStore } from './report';
-import type { AsyncDailyCounter, AsyncRateLimiter } from './store';
+import type { PublicReport } from '../engine/reportTypes.js';
+import { isValidReportId, toPublicReport, type ReportStore } from './report.js';
+import type { AsyncDailyCounter, AsyncRateLimiter } from './store.js';
 
 /**
  * Lead capture (Day 5, brief requirement 6): after seeing results, a

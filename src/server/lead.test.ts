@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXAMPLE_WORKLOAD_LINE } from '../engine/costEngine';
+import { EXAMPLE_WORKLOAD_LINE } from '../engine/costEngine.js';
 import {
   buildLeadEmail,
   createResendTransport,
@@ -8,13 +8,13 @@ import {
   type EmailTransport,
   type LeadDeps,
   type LeadEmailMessage,
-} from './lead';
-import { buildPublicReport, createReportStore } from './report';
+} from './lead.js';
+import { buildPublicReport, createReportStore } from './report.js';
 import {
   createAsyncDailyCounter,
   createAsyncRateLimiter,
   createMemoryStore,
-} from './store';
+} from './store.js';
 
 /**
  * Day 5 lead tests: strict validation, the email payload built from
