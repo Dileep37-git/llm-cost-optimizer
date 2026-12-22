@@ -1,7 +1,7 @@
-import { resolvePublicBaseUrl } from '../src/server/http';
-import { createReportStore } from '../src/server/report';
-import { handleShareRequest } from '../src/server/share';
-import { createServerStoreFromEnv } from '../src/server/store';
+import { resolvePublicBaseUrl } from '../src/server/http.js';
+import { createReportStore } from '../src/server/report.js';
+import { handleShareRequest } from '../src/server/share.js';
+import { createServerStoreFromEnv } from '../src/server/store.js';
 
 /**
  * Crawler preview for share links (Day 5). vercel.json rewrites

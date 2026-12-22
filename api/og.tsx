@@ -1,8 +1,8 @@
 import { ImageResponse } from '@vercel/og';
-import { buildOgText } from '../src/server/ogText';
-import { createReportStore, isValidReportId, toPublicReport } from '../src/server/report';
-import { createServerStoreFromEnv } from '../src/server/store';
-import type { PublicReport } from '../src/engine/reportTypes';
+import { buildOgText } from '../src/server/ogText.js';
+import { createReportStore, isValidReportId, toPublicReport } from '../src/server/report.js';
+import { createServerStoreFromEnv } from '../src/server/store.js';
+import type { PublicReport } from '../src/engine/reportTypes.js';
 
 /**
  * Dynamic Open Graph image (Day 5): GET /api/og?id=<reportId>

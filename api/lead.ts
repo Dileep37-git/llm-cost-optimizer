@@ -1,17 +1,17 @@
-import { clientIp, parseJsonBody, resolvePublicBaseUrl } from '../src/server/http';
+import { clientIp, parseJsonBody, resolvePublicBaseUrl } from '../src/server/http.js';
 import {
   createResendTransport,
   handleLeadRequest,
   LEAD_DAILY_MAX,
   LEAD_RATE_LIMIT,
   type EmailTransport,
-} from '../src/server/lead';
-import { createReportStore } from '../src/server/report';
+} from '../src/server/lead.js';
+import { createReportStore } from '../src/server/report.js';
 import {
   createAsyncDailyCounter,
   createAsyncRateLimiter,
   createServerStoreFromEnv,
-} from '../src/server/store';
+} from '../src/server/store.js';
 
 /**
  * Vercel endpoint for lead capture (Day 5):

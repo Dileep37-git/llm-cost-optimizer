@@ -7,12 +7,12 @@ import {
   RATE_LIMIT_MAX_REQUESTS,
   RATE_LIMIT_WINDOW_MS,
   type LlmTransport,
-} from '../src/server/intakeHandler';
+} from '../src/server/intakeHandler.js';
 import {
   createAsyncDailyCap,
   createAsyncRateLimiter,
   createServerStoreFromEnv,
-} from '../src/server/store';
+} from '../src/server/store.js';
 
 /**
  * Vercel serverless endpoint for the plain-English intake (Day 4):

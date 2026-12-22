@@ -1,16 +1,16 @@
-import { clientIp, parseJsonBody } from '../src/server/http';
+import { clientIp, parseJsonBody } from '../src/server/http.js';
 import {
   createReportStore,
   handleReportRequest,
   REPORT_CREATE_DAILY_MAX,
   REPORT_CREATE_RATE_LIMIT,
   REPORT_READ_RATE_LIMIT,
-} from '../src/server/report';
+} from '../src/server/report.js';
 import {
   createAsyncDailyCounter,
   createAsyncRateLimiter,
   createServerStoreFromEnv,
-} from '../src/server/store';
+} from '../src/server/store.js';
 
 /**
  * Vercel endpoint for saved reports (Day 5):
