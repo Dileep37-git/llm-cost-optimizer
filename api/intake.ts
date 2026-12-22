@@ -1,11 +1,18 @@
 import {
-  createDailyCap,
   createGeminiTransport,
   createOpenRouterTransport,
-  createRateLimiter,
+  DAILY_MAX_ESTIMATED_COST_USD,
+  DAILY_MAX_REQUESTS,
   handleIntakeRequest,
+  RATE_LIMIT_MAX_REQUESTS,
+  RATE_LIMIT_WINDOW_MS,
   type LlmTransport,
 } from '../src/server/intakeHandler';
+import {
+  createAsyncDailyCap,
+  createAsyncRateLimiter,
+  createServerStoreFromEnv,
+} from '../src/server/store';
 
 /**
  * Vercel serverless endpoint for the plain-English intake (Day 4):
@@ -22,10 +29,10 @@ import {
  * the browser bundle — this file and src/server/ are not imported by
  * the client entry point.
  *
- * Day 5 note: the rate limiter and daily cap below are module-level
- * in-memory counters. Serverless instances are ephemeral, so Day 5 must
- * replace them with a persistent store (Upstash Redis or the report
- * database) to make the $5/day bound global across instances.
+ * Day 5: the rate limiter and daily cap run on the shared async store
+ * (Upstash Redis when configured, so the $5/day bound is global across
+ * serverless instances; in-memory local/demo fallback otherwise — see
+ * src/server/store.ts).
  */
 
 interface VercelRequest {
@@ -51,10 +58,20 @@ function buildTransport(): LlmTransport | null {
   return createGeminiTransport(key, process.env.LLM_MODEL ?? undefined);
 }
 
-// Module-level singletons: shared across warm invocations of this
-// instance (see the Day 5 persistent-store note above).
-const rateLimiter = createRateLimiter();
-const dailyCap = createDailyCap();
+// Module-level singletons: the store is shared across warm invocations
+// of this instance; with Upstash configured the counters themselves
+// live in Redis, so they are global across instances too.
+const store = createServerStoreFromEnv(process.env);
+const rateLimiter = createAsyncRateLimiter(store, {
+  windowMs: RATE_LIMIT_WINDOW_MS,
+  maxRequests: RATE_LIMIT_MAX_REQUESTS,
+  prefix: 'intake',
+});
+const dailyCap = createAsyncDailyCap(store, {
+  maxRequests: DAILY_MAX_REQUESTS,
+  maxEstimatedCostUsd: DAILY_MAX_ESTIMATED_COST_USD,
+  prefix: 'intake',
+});
 
 function clientIp(req: VercelRequest): string {
   const forwarded = req.headers['x-forwarded-for'];
