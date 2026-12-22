@@ -9,6 +9,24 @@
     />
     <!-- Product name: keep in sync with PRODUCT_NAME in src/App.tsx (named TokenTrim by Dileep on 19 Dec 2026). -->
     <title>TokenTrim — Meterline</title>
+    <!-- Default social preview for the home page. Shared reports (/r/:id)
+         get per-report meta + a dynamic OG image from api/share.ts and
+         api/og.tsx instead (Day 5). -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="TokenTrim by Meterline" />
+    <meta property="og:title" content="TokenTrim — LLM Cost Optimizer by Meterline" />
+    <meta
+      property="og:description"
+      content="See what your LLM workload costs today and how much cheaper models, caching, batch pricing and routing could save."
+    />
+    <meta property="og:image" content="/api/og" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="TokenTrim — LLM Cost Optimizer by Meterline" />
+    <meta
+      name="twitter:description"
+      content="See what your LLM workload costs today and how much cheaper models, caching, batch pricing and routing could save."
+    />
+    <meta name="twitter:image" content="/api/og" />
   </head>
   <body>
     <div id="root"></div>
