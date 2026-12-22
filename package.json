@@ -12,6 +12,7 @@
     "typecheck": "tsc -b --noEmit"
   },
   "dependencies": {
+    "@vercel/og": "^1.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
@@ -25,5 +26,5 @@
     "vite": "^8.4.3",
     "vitest": "^5.1.2"
   },
-  "description": "LLM Cost Optimizer web app \u2014 Credex Round 1 take-home build for Meterline"
+  "description": "LLM Cost Optimizer web app — Credex Round 1 take-home build for Meterline"
 }
