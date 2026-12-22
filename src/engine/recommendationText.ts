@@ -1,5 +1,5 @@
-import { effectiveQualityLevel } from './costEngine';
-import type { LineResult, TaskType } from './types';
+import { effectiveQualityLevel } from './costEngine.js';
+import type { LineResult, TaskType } from './types.js';
 
 /**
  * One-sentence recommendation reasons for the results page (Day 3).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXAMPLE_WORKLOAD_LINE } from './costEngine';
+import { EXAMPLE_WORKLOAD_LINE } from './costEngine.js';
 import {
   buildShareUrl,
   createHttpReportTransport,
@@ -9,7 +9,7 @@ import {
   saveReport,
   submitLead,
   type ReportTransport,
-} from './reportClient';
+} from './reportClient.js';
 
 /**
  * Day 5 report-client tests: every server response is shape-checked,

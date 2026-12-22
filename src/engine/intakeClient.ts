@@ -1,6 +1,6 @@
-import { MODELS, getModelById } from './pricing';
-import { validateIntakePayload } from './intakeValidation';
-import type { IntakeFieldName, IntakeLine, QualityRequirement, TaskType } from './types';
+import { MODELS, getModelById } from './pricing.js';
+import { validateIntakePayload } from './intakeValidation.js';
+import type { IntakeFieldName, IntakeLine, QualityRequirement, TaskType } from './types.js';
 
 /**
  * Browser-side intake client (Day 4): sends the visitor's plain-English

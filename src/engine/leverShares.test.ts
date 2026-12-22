@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { EXAMPLE_WORKLOAD_LINE, analyseLine, analyseWorkload } from './costEngine';
-import { aggregateLeverShares, leverSharesFromSavings } from './leverShares';
-import type { WorkloadLine } from './types';
+import { EXAMPLE_WORKLOAD_LINE, analyseLine, analyseWorkload } from './costEngine.js';
+import { aggregateLeverShares, leverSharesFromSavings } from './leverShares.js';
+import type { WorkloadLine } from './types.js';
 
 /**
  * Day 3: lever contribution shares drive the results-page bar chart

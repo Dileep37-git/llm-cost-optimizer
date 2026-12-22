@@ -1,4 +1,4 @@
-import type { ModelPricing } from './types';
+import type { ModelPricing } from './types.js';
 
 /**
  * Pricing data for the cost engine.

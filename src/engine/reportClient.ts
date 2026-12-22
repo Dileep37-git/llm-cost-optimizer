@@ -1,5 +1,5 @@
-import type { PublicReport } from './reportTypes';
-import type { WorkloadLine } from './types';
+import type { PublicReport } from './reportTypes.js';
+import type { WorkloadLine } from './types.js';
 
 /**
  * Browser client for the Day 5 report/lead endpoints, kept pure and

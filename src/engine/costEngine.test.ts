@@ -5,9 +5,9 @@ import {
   analyseWorkload,
   qualifiesForLine,
   tokenCost,
-} from './costEngine';
-import { getModelById } from './pricing';
-import type { WorkloadLine } from './types';
+} from './costEngine.js';
+import { getModelById } from './pricing.js';
+import type { WorkloadLine } from './types.js';
 
 /**
  * Worked example (hand-checked in the Day 2 pack):

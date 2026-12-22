@@ -1,4 +1,4 @@
-import { MODELS, getModelById } from './pricing';
+import { MODELS, getModelById } from './pricing.js';
 import type {
   EffectivePrices,
   LineResult,
@@ -8,7 +8,7 @@ import type {
   TaskType,
   WorkloadLine,
   WorkloadResult,
-} from './types';
+} from './types.js';
 
 /**
  * Deterministic cost engine for the LLM Cost Optimizer.

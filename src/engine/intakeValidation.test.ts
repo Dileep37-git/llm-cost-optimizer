@@ -3,7 +3,7 @@ import {
   extractJsonFromText,
   parseAndValidateIntake,
   validateIntakePayload,
-} from './intakeValidation';
+} from './intakeValidation.js';
 
 const validLine = {
   provider: 'OpenAI',

@@ -1,5 +1,5 @@
-import { MODELS, getModelById } from './pricing';
-import type { IntakeFieldName, IntakeLine, QualityRequirement, TaskType } from './types';
+import { MODELS, getModelById } from './pricing.js';
+import type { IntakeFieldName, IntakeLine, QualityRequirement, TaskType } from './types.js';
 
 /**
  * Validation for structured workload JSON produced by the plain-English

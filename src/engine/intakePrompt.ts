@@ -1,5 +1,5 @@
-import { MODELS } from './pricing';
-import { INTAKE_RESPONSE_SCHEMA, QUALITY_REQUIREMENTS, TASK_TYPES } from './intakeValidation';
+import { MODELS } from './pricing.js';
+import { INTAKE_RESPONSE_SCHEMA, QUALITY_REQUIREMENTS, TASK_TYPES } from './intakeValidation.js';
 
 /**
  * The intake prompt, shared by the serverless endpoint and PROMPTS.md so

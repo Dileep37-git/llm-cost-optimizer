@@ -1,4 +1,4 @@
-import type { LeverSavings, LineResult } from './types';
+import type { LeverSavings, LineResult } from './types.js';
 
 /**
  * Lever contribution shares for the results-page chart (Day 3).

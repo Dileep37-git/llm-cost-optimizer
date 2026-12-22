@@ -1,5 +1,5 @@
-import type { LeverShare } from './leverShares';
-import type { LeverSavings, QualityLevel, QualityRequirement, TaskType } from './types';
+import type { LeverShare } from './leverShares.js';
+import type { LeverSavings, QualityLevel, QualityRequirement, TaskType } from './types.js';
 
 /**
  * Public report shapes (Day 5), shared by the server (which builds

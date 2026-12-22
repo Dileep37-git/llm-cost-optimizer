@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { EXAMPLE_WORKLOAD_LINE, analyseLine } from './costEngine';
-import { buildRecommendationReason } from './recommendationText';
-import type { WorkloadLine } from './types';
+import { EXAMPLE_WORKLOAD_LINE, analyseLine } from './costEngine.js';
+import { buildRecommendationReason } from './recommendationText.js';
+import type { WorkloadLine } from './types.js';
 
 /**
  * Day 3: the one-sentence recommendation reason is deterministic template

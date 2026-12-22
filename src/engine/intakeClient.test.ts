@@ -7,7 +7,7 @@ import {
   runIntake,
   stubExtractLines,
   type IntakeTransport,
-} from './intakeClient';
+} from './intakeClient.js';
 
 const validBody = {
   lines: [
