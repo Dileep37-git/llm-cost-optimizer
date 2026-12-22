@@ -659,3 +659,122 @@ textarea:focus-visible,
     font-size: 0.85rem;
   }
 }
+
+/* Save/share + lead capture (Day 5) */
+
+.share-panel {
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-bg);
+  padding: 1rem 1.1rem 1.2rem;
+  margin-bottom: 1rem;
+}
+
+.share-panel .section-intro {
+  margin-bottom: 0.8rem;
+}
+
+.share-link-block {
+  margin-bottom: 1rem;
+}
+
+.share-link-block label {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-strong);
+  margin-bottom: 0.3rem;
+}
+
+.share-link-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-bottom: 0.4rem;
+}
+
+.share-link-row input {
+  flex: 1 1 260px;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.share-status {
+  margin-top: 0.7rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-strong);
+}
+
+.share-status-success {
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+.share-status-error {
+  border-left: 3px solid var(--danger);
+}
+
+.lead-form {
+  border-top: 1px solid var(--border);
+  padding-top: 0.9rem;
+  margin-top: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.lead-form h4 {
+  margin: 0;
+}
+
+.lead-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem 1rem;
+  width: 100%;
+}
+
+.lead-fields .field input {
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-strong);
+}
+
+/* Shared report page (Day 5) */
+
+.shared-line-meta {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin-bottom: 0.6rem;
+}
+
+.shared-run-own {
+  margin-bottom: 1rem;
+}
+
+@media (max-width: 640px) {
+  .lead-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .share-link-row {
+    flex-direction: column;
+  }
+
+  .share-link-row .button,
+  .lead-form .button {
+    width: 100%;
+    text-align: center;
+  }
+}

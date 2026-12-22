@@ -1,10 +1,19 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import IntakePanel from './components/IntakePanel';
+import LeverChart from './components/LeverChart';
+import SharePanel from './components/SharePanel';
+import SharedReport from './components/SharedReport';
 import WorkloadForm, { WORKLOAD_STORAGE_KEY } from './components/WorkloadForm';
 import { EXAMPLE_WORKLOAD_LINE, analyseWorkload } from './engine/costEngine';
 import { validateIntakePayload } from './engine/intakeValidation';
 import { aggregateLeverShares } from './engine/leverShares';
 import { buildRecommendationReason } from './engine/recommendationText';
+import {
+  createHttpReportTransport,
+  parseSharedReportId,
+  saveReport,
+  submitLead,
+} from './engine/reportClient';
 import type { IntakeFieldName, IntakeLine, LineResult, TaskType, WorkloadLine } from './engine/types';
 import './App.css';
 
@@ -40,55 +49,10 @@ function loadInitialLines(): WorkloadLine[] {
 }
 
 /**
- * Lever contribution chart (Day 3): one pure-CSS bar per lever, aggregated
- * across all lines. Bar width = lever saving / total saving. Every value is
- * also written as text (lever name, $/month, %), and the bar itself is
- * aria-hidden decoration, so the chart reads correctly without the bars.
- */
-function LeverChart({ lines, totalMonthlySaving }: { lines: LineResult[]; totalMonthlySaving: number }) {
-  const shares = aggregateLeverShares(lines);
-
-  return (
-    <section className="lever-chart-section" aria-labelledby="lever-chart-heading">
-      <h3 id="lever-chart-heading">Where the saving comes from</h3>
-      <p className="section-intro">
-        Each lever&apos;s share of the total monthly saving, added up across all your lines. The
-        levers are applied in this order, each on the cost left by the one before, so the shares
-        add up to 100% with no double-counting.
-      </p>
-      {totalMonthlySaving <= 0 ? (
-        <p className="chart-empty">
-          No savings to chart yet — add request volume and token sizes above and the lever shares
-          will appear here.
-        </p>
-      ) : (
-        <ul className="lever-chart">
-          {shares.map((share) => {
-            const barWidthPct = Math.min(100, Math.max(0, share.sharePct));
-            return (
-              <li className="lever-chart-row" key={share.key}>
-                <div className="lever-chart-label">
-                  <span className="lever-chart-name">{share.label}</span>
-                  <span className="lever-chart-value">
-                    {money.format(share.saving)}/month · {share.sharePct.toFixed(1)}%
-                  </span>
-                </div>
-                <div className="lever-bar-track" aria-hidden="true">
-                  <div className="lever-bar" style={{ width: `${barWidthPct.toFixed(2)}%` }} />
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-/**
  * Savings state for > $1,000/month (brief feature 4): a prominent Meterline
- * call CTA. Day 5 hook: the button href is a "#" placeholder until the
- * Day 5 lead-capture/booking step replaces it with the real booking route.
+ * call CTA. Day 5: the button anchors to the save/share panel, where the
+ * visitor saves the report and leaves an email for the follow-up call —
+ * email is only ever requested after results.
  */
 function MeterlineCta({ totalMonthlySaving }: { totalMonthlySaving: number }) {
   return (
@@ -99,40 +63,62 @@ function MeterlineCta({ totalMonthlySaving }: { totalMonthlySaving: number }) {
         discounted committed-use LLM capacity that can lock in part of that saving — worth a short
         call to confirm the exact numbers for your workload.
       </p>
-      {/* Day 5: replace href="#" with the real booking route and drop preventDefault. */}
-      <a
-        className="button button-primary cta-button"
-        href="#"
-        onClick={(event) => event.preventDefault()}
-      >
+      <a className="button button-primary cta-button" href="#save-share">
         Book a Meterline call
       </a>
-      <p className="cta-note">Online booking opens with the Day 5 lead-capture step.</p>
+      <p className="cta-note">
+        Save the report below and leave your email — Meterline follows up with the call details and
+        your report link.
+      </p>
     </section>
   );
 }
 
 /**
  * "Tell me when prices drop" email field for the already-efficient state.
- * Day 3 UI ONLY: submitting shows an honest message and stores/sends
- * nothing. Day 5 wires this to the backend (storage + transactional email);
- * until then the address must not be saved anywhere, not even localStorage.
+ * Day 5: wired to the real backend — submitting saves the report and
+ * attaches the email as a lead (stored server-side, never on the public
+ * page). The server's emailStatus is reported honestly: if email sending
+ * is not configured yet, the message says so instead of claiming a send.
  */
-function PriceDropForm() {
+function PriceDropForm({ lines }: { lines: WorkloadLine[] }) {
   const [email, setEmail] = useState('');
-  const [submitted, setSubmitted] = useState(false);
+  const [state, setState] = useState<
+    | { kind: 'idle' }
+    | { kind: 'sending' }
+    | { kind: 'done'; message: string }
+    | { kind: 'error'; message: string }
+  >({ kind: 'idle' });
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    // Day 5 will POST the address to the lead-capture endpoint here.
-    setSubmitted(true);
+    setState({ kind: 'sending' });
+    void (async () => {
+      const transport = createHttpReportTransport();
+      const saved = await saveReport(lines, transport);
+      if (!saved.ok) {
+        setState({ kind: 'error', message: saved.message });
+        return;
+      }
+      const lead = await submitLead({ reportId: saved.id, email: email.trim() }, transport);
+      if (!lead.ok) {
+        setState({ kind: 'error', message: lead.message });
+        return;
+      }
+      setState({
+        kind: 'done',
+        message:
+          lead.emailStatus === 'sent'
+            ? 'Thanks — your report link is on its way, and we will email you when prices drop.'
+            : 'Thanks — your email is saved against this report. Email sending is not switched on yet, so keep your share link from the panel below.',
+      });
+    })();
   };
 
-  if (submitted) {
+  if (state.kind === 'done') {
     return (
       <p className="form-success" role="status">
-        Thanks — price-drop alerts launch with the Day 5 backend, so nothing was stored or sent
-        yet. Your email was not saved; check back when alerts go live.
+        {state.message}
       </p>
     );
   }
@@ -151,14 +137,19 @@ function PriceDropForm() {
           onChange={(event) => setEmail(event.target.value)}
           required
         />
-        <button type="submit" className="button button-primary">
-          Notify me
+        <button type="submit" className="button button-primary" disabled={state.kind === 'sending'}>
+          {state.kind === 'sending' ? 'Saving…' : 'Notify me'}
         </button>
       </div>
       <p className="field-hint">
-        Price-drop alerts launch with the Day 5 backend — this form does not store or send anything
-        yet.
+        Your email is stored against this report for price-drop alerts and is never shown on the
+        public share page.
       </p>
+      {state.kind === 'error' && (
+        <p className="share-status share-status-error" role="alert">
+          {state.message}
+        </p>
+      )}
     </form>
   );
 }
@@ -308,6 +299,12 @@ export default function App() {
   const [inferredByLineId, setInferredByLineId] = useState<Record<string, IntakeFieldName[]>>({});
   const [reviewPending, setReviewPending] = useState(false);
   const [reviewDemo, setReviewDemo] = useState(false);
+  // Day 5: a shared report link lands on /?r=<id> (the /r/:id crawler
+  // page redirects humans here). While set, the app shows the public
+  // report instead of the calculator.
+  const [sharedReportId, setSharedReportId] = useState<string | null>(() =>
+    parseSharedReportId(window.location.search),
+  );
   const result = useMemo(() => analyseWorkload(lines), [lines]);
 
   const handleExtracted = (extracted: IntakeLine[], demo: boolean) => {
@@ -352,6 +349,36 @@ export default function App() {
       return kept.length === Object.keys(current).length ? current : Object.fromEntries(kept);
     });
   };
+
+  const handleRunOwn = () => {
+    window.history.replaceState(null, '', window.location.pathname);
+    setSharedReportId(null);
+  };
+
+  if (sharedReportId) {
+    return (
+      <div className="app">
+        <header className="app-header">
+          <p className="eyebrow">Meterline</p>
+          <h1>{PRODUCT_NAME}</h1>
+          <p className="intro">
+            A shared LLM cost report: what this workload costs today, which cheaper models still
+            meet its quality bar, and how much prompt caching, batch pricing, routing and committed
+            capacity could save every month.
+          </p>
+        </header>
+        <main>
+          <SharedReport reportId={sharedReportId} onRunOwn={handleRunOwn} />
+        </main>
+        <footer className="app-footer">
+          <p>
+            {PRODUCT_NAME} by Meterline — estimates from published provider prices, computed by
+            deterministic code, never by an LLM.
+          </p>
+        </footer>
+      </div>
+    );
+  }
 
   const showMeterlineCall = result.totalMonthlySaving > 1000;
   const alreadyEfficient = result.totalMonthlySaving < 50;
@@ -461,11 +488,13 @@ export default function App() {
                 )}{' '}
                 Prices change often, and a new model or price cut could change this picture.
               </p>
-              <PriceDropForm />
+              <PriceDropForm lines={lines} />
             </section>
           ) : null}
 
-          <LeverChart lines={result.lines} totalMonthlySaving={result.totalMonthlySaving} />
+          <SharePanel lines={lines} />
+
+          <LeverChart shares={aggregateLeverShares(result.lines)} totalMonthlySaving={result.totalMonthlySaving} />
 
           {result.lines.map((lineResult, index) => (
             <LineBreakdown
