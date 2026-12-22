@@ -1,14 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { INTAKE_MAX_CHARS } from '../engine/intakeClient';
 import {
-  createDailyCap,
   createGeminiTransport,
-  createRateLimiter,
   estimateCallCostUsd,
   handleIntakeRequest,
   type IntakeDeps,
   type LlmTransport,
 } from './intakeHandler';
+import {
+  createAsyncDailyCap,
+  createAsyncRateLimiter,
+  createMemoryStore,
+  type CounterStore,
+} from './store';
+
+// Day 5: the limiter/cap are async and store-backed. Each test gets a
+// fresh in-memory store (the same code path the Upstash store uses).
+function makeRateLimiter(windowMs = 60_000, maxRequests = 5, store: CounterStore = createMemoryStore()) {
+  return createAsyncRateLimiter(store, { windowMs, maxRequests, prefix: 'intake-test' });
+}
+
+function makeDailyCap(maxRequests = 200, maxEstimatedCostUsd = 1.0, store: CounterStore = createMemoryStore()) {
+  return createAsyncDailyCap(store, { maxRequests, maxEstimatedCostUsd, prefix: 'intake-test' });
+}
 
 const validModelText = JSON.stringify({
   lines: [
@@ -34,8 +48,8 @@ function fakeTransport(text: string): LlmTransport {
 function makeDeps(overrides: Partial<IntakeDeps> = {}): IntakeDeps {
   return {
     transport: fakeTransport(validModelText),
-    rateLimiter: createRateLimiter(),
-    dailyCap: createDailyCap(),
+    rateLimiter: makeRateLimiter(),
+    dailyCap: makeDailyCap(),
     now: () => 1_700_000_000_000,
     ...overrides,
   };
@@ -101,7 +115,7 @@ describe('intake server handler', () => {
   });
 
   it('per-IP rate limit blocks bursts but not other IPs', async () => {
-    const deps = makeDeps({ rateLimiter: createRateLimiter(60_000, 2) });
+    const deps = makeDeps({ rateLimiter: makeRateLimiter(60_000, 2) });
     expect((await handleIntakeRequest(post('one'), deps)).status).toBe(200);
     expect((await handleIntakeRequest(post('two'), deps)).status).toBe(200);
     const blocked = await handleIntakeRequest(post('three'), deps);
@@ -115,16 +129,16 @@ describe('intake server handler', () => {
     expect(otherIp.status).toBe(200);
   });
 
-  it('rate limiter window slides with time', () => {
-    const limiter = createRateLimiter(60_000, 1);
-    expect(limiter.tryAcquire('ip', 0)).toBe(true);
-    expect(limiter.tryAcquire('ip', 30_000)).toBe(false);
-    expect(limiter.tryAcquire('ip', 60_001)).toBe(true);
+  it('rate limiter window slides with time', async () => {
+    const limiter = makeRateLimiter(60_000, 1);
+    expect(await limiter.tryAcquire('ip', 0)).toBe(true);
+    expect(await limiter.tryAcquire('ip', 30_000)).toBe(false);
+    expect(await limiter.tryAcquire('ip', 60_001)).toBe(true);
   });
 
   it('daily cap stops at the request ceiling and resets next UTC day', async () => {
-    const cap = createDailyCap(2, 100);
-    const deps = makeDeps({ dailyCap: cap, rateLimiter: createRateLimiter(60_000, 100) });
+    const cap = makeDailyCap(2, 100);
+    const deps = makeDeps({ dailyCap: cap, rateLimiter: makeRateLimiter(60_000, 100) });
     expect((await handleIntakeRequest(post('one'), deps)).status).toBe(200);
     expect((await handleIntakeRequest(post('two'), deps)).status).toBe(200);
     const blocked = await handleIntakeRequest(post('three'), deps);
@@ -133,25 +147,25 @@ describe('intake server handler', () => {
 
     const nextDay = makeDeps({
       dailyCap: cap,
-      rateLimiter: createRateLimiter(60_000, 100),
+      rateLimiter: makeRateLimiter(60_000, 100),
       now: () => 1_700_000_000_000 + 24 * 60 * 60 * 1000,
     });
     expect((await handleIntakeRequest(post('tomorrow'), nextDay)).status).toBe(200);
   });
 
-  it('daily cap also stops on estimated cost, well under $5/day', () => {
+  it('daily cap also stops on estimated cost, well under $5/day', async () => {
     // Worst case: 4000-char input. The estimate must keep a full day of
     // max-size calls under the $1.00 internal ceiling (brief: $5/day).
     const worstCase = estimateCallCostUsd('x'.repeat(INTAKE_MAX_CHARS));
     expect(worstCase).toBeGreaterThan(0);
     expect(worstCase).toBeLessThan(0.01);
 
-    const cap = createDailyCap(10_000, 0.01);
-    expect(cap.tryAcquire(worstCase, 0)).toBe(true);
-    expect(cap.tryAcquire(worstCase, 0)).toBe(true);
+    const cap = makeDailyCap(10_000, 0.01);
+    expect(await cap.tryAcquire(worstCase, 0)).toBe(true);
+    expect(await cap.tryAcquire(worstCase, 0)).toBe(true);
     // 3 x ~$0.00366 > $0.01 ceiling: the cost ceiling binds before requests.
-    expect(cap.tryAcquire(worstCase, 0)).toBe(false);
-    expect(cap.usage(0).estimatedCostUsd).toBeLessThanOrEqual(0.01);
+    expect(await cap.tryAcquire(worstCase, 0)).toBe(false);
+    expect((await cap.usage(0)).estimatedCostUsd).toBeLessThanOrEqual(0.01);
   });
 
   it('Gemini adapter sends structured-output config and the key only as a header', async () => {

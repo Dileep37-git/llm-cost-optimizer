@@ -1,6 +1,7 @@
 import { INTAKE_MAX_CHARS } from '../engine/intakeClient';
 import { buildIntakeUserPrompt, INTAKE_RESPONSE_SCHEMA, INTAKE_SYSTEM_PROMPT } from '../engine/intakePrompt';
 import { parseAndValidateIntake } from '../engine/intakeValidation';
+import type { AsyncDailyCap, AsyncRateLimiter } from './store';
 
 /**
  * Server-side intake logic (Day 4), kept framework-free so it can be
@@ -21,11 +22,10 @@ import { parseAndValidateIntake } from '../engine/intakeValidation';
  *   free tier the real cost is $0; the cap code exists so the bound
  *   still holds if the key is ever moved to a paid tier.
  *
- * Day 5 note: the limiter/cap counters below are in-memory. Serverless
- * instances are ephemeral and can run in parallel, so in-memory counts
- * are per-instance and reset on cold start — acceptable for the Day 4
- * build, but Day 5 must replace them with a persistent store
- * (Upstash Redis or the report database) so the $5/day bound is global.
+ * Day 5: the limiter and daily cap now run on the async store in
+ * src/server/store.ts — Upstash Redis when its env vars are set (the
+ * production path, global across serverless instances), with a clearly
+ * labelled in-memory fallback for local/demo use only.
  */
 
 export const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -52,71 +52,10 @@ export function estimateCallCostUsd(text: string): number {
 }
 
 // ---------------------------------------------------------------------------
-// Rate limiter + daily cap (in-memory; see Day 5 note above)
+// Rate limiter + daily cap: async, store-backed (see src/server/store.ts).
+// The constants above are the intake endpoint's fences; store.ts owns the
+// counting so intake, report and lead endpoints share one implementation.
 // ---------------------------------------------------------------------------
-
-export interface RateLimiter {
-  /** Returns true when the request is allowed (and records it). */
-  tryAcquire(ip: string, nowMs: number): boolean;
-}
-
-export function createRateLimiter(
-  windowMs: number = RATE_LIMIT_WINDOW_MS,
-  maxRequests: number = RATE_LIMIT_MAX_REQUESTS,
-): RateLimiter {
-  const hits = new Map<string, number[]>();
-  return {
-    tryAcquire(ip, nowMs) {
-      const recent = (hits.get(ip) ?? []).filter((t) => nowMs - t < windowMs);
-      if (recent.length >= maxRequests) {
-        hits.set(ip, recent);
-        return false;
-      }
-      recent.push(nowMs);
-      hits.set(ip, recent);
-      return true;
-    },
-  };
-}
-
-export interface DailyCap {
-  /** Returns true when the call fits under both daily ceilings (and records it). */
-  tryAcquire(estimatedCostUsd: number, nowMs: number): boolean;
-  /** Current UTC-day usage, for tests and logging. */
-  usage(nowMs: number): { day: string; requests: number; estimatedCostUsd: number };
-}
-
-export function createDailyCap(
-  maxRequests: number = DAILY_MAX_REQUESTS,
-  maxEstimatedCostUsd: number = DAILY_MAX_ESTIMATED_COST_USD,
-): DailyCap {
-  let day = '';
-  let requests = 0;
-  let estimatedCostUsd = 0;
-  const dayOf = (nowMs: number) => new Date(nowMs).toISOString().slice(0, 10);
-  const roll = (nowMs: number) => {
-    const today = dayOf(nowMs);
-    if (today !== day) {
-      day = today;
-      requests = 0;
-      estimatedCostUsd = 0;
-    }
-  };
-  return {
-    tryAcquire(costUsd, nowMs) {
-      roll(nowMs);
-      if (requests + 1 > maxRequests) return false;
-      if (estimatedCostUsd + costUsd > maxEstimatedCostUsd) return false;
-      requests += 1;
-      estimatedCostUsd += costUsd;
-      return true;
-    },
-    usage(nowMs) {
-      roll(nowMs);
-      return { day, requests, estimatedCostUsd };
-    },
-  };
-}
 
 // ---------------------------------------------------------------------------
 // LLM provider adapters.
@@ -245,8 +184,8 @@ export interface IntakeHttpResponse {
 export interface IntakeDeps {
   /** Null when no API key is configured: the endpoint reports ai_unavailable. */
   transport: LlmTransport | null;
-  rateLimiter: RateLimiter;
-  dailyCap: DailyCap;
+  rateLimiter: AsyncRateLimiter;
+  dailyCap: AsyncDailyCap;
   /** Clock injection for tests. */
   now?: () => number;
   timeoutMs?: number;
@@ -287,10 +226,10 @@ export async function handleIntakeRequest(
   if (deps.transport === null) {
     return errorResponse(503, 'ai_unavailable', 'The AI helper is not configured yet.');
   }
-  if (!deps.rateLimiter.tryAcquire(request.ip, now())) {
+  if (!(await deps.rateLimiter.tryAcquire(request.ip, now()))) {
     return errorResponse(429, 'rate_limited', 'Too many requests — please wait a minute.');
   }
-  if (!deps.dailyCap.tryAcquire(estimateCallCostUsd(text), now())) {
+  if (!(await deps.dailyCap.tryAcquire(estimateCallCostUsd(text), now()))) {
     return errorResponse(
       429,
       'daily_cap_reached',
